@@ -555,7 +555,7 @@ export function createGLRenderer(canvas, world) {
     for (const tr of state.world.terraces) {
       // On frozen hero/belly postcards, clear only single foreground props overlapping hero/deck
       if (state.shotId === 'hinge' && (tr.id === 'terrace-5-5' || tr.id === 'terrace-5-17')) continue;
-      if (state.shotId === 'belly' && tr.id === 'terrace-5-24') continue;
+      if (state.shotId === 'belly' && (tr.id === 'terrace-5-24' || tr.id === 'terrace-5-26' || tr.id === 'terrace-5-34' || tr.id === 'terrace-5-36')) continue;
       const mMat = mesaMats[tr.mesaIndex];
       const roll = tr.side === 'belly' ? Math.PI : 0;
       const local = mat4TRS(tr.localPos, tr.yaw, 0, roll, tr.scale, tr.scale, tr.scale);
@@ -598,7 +598,11 @@ export function createGLRenderer(canvas, world) {
     // 48 ring-gates (subtly scaled down in panoramic atlas overview for crisp legibility;
     // on frozen hero/belly postcards, skip only lens-crowding foreground/HUD-overlapping rings)
     const gateScale = state.showAtlasRoutes ? 0.78 : 1.0;
-    const hideHingeGates = new Set(['gate-thermal-2', 'gate-thermal-3', 'gate-thermal-10', 'gate-route-2-1']);
+    const hideHingeGates = new Set([
+      'gate-thermal-2', 'gate-thermal-3', 'gate-thermal-10',
+      'gate-route-2-1', 'gate-route-2-4', 'gate-route-2-5',
+      'gate-route-0-0', 'gate-route-0-1', 'gate-route-0-2', 'gate-route-0-4', 'gate-route-0-5',
+    ]);
     const hideBellyGates = new Set(['gate-thermal-5', 'gate-route-5-0', 'gate-route-2-3']);
     for (const gt of state.world.gates) {
       if (state.shotId === 'hinge' && (gt.bridgeIndex === 5 || hideHingeGates.has(gt.id))) continue;
