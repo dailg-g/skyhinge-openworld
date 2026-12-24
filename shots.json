@@ -1,0 +1,6 @@
+[
+  { "name": "1-cover-hinge.jpg", "query": "?shot=hinge&seed=1" },
+  { "name": "2-glider-gates.jpg", "query": "?shot=glide&seed=1" },
+  { "name": "3-belly-ruins.jpg", "query": "?shot=belly&seed=1" },
+  { "name": "4-sky-atlas.jpg", "query": "?shot=atlas&seed=1" }
+]

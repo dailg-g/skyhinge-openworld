@@ -1,0 +1,132 @@
+// Core 180-degree dual-sided mesa hinge kinematics & articulated flip-slab bridge solver.
+
+import { PHYSICS } from './config.js';
+import { clamp, easeInOutCubic, lerp } from './random.js';
+
+// Rotate point p around unit axis u by angle rad (Rodrigues' formula)
+export function rotateAroundAxis(p, u, angle) {
+  if (Math.abs(angle) < 1e-6) return [p[0], p[1], p[2]];
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const dot = u[0] * p[0] + u[1] * p[1] + u[2] * p[2];
+  const cx = u[1] * p[2] - u[2] * p[1];
+  const cy = u[2] * p[0] - u[0] * p[2];
+  const cz = u[0] * p[1] - u[1] * p[0];
+  return [
+    p[0] * c + cx * s + u[0] * dot * (1 - c),
+    p[1] * c + cy * s + u[1] * dot * (1 - c),
+    p[2] * c + cz * s + u[2] * dot * (1 - c),
+  ];
+}
+
+export function isMesaFlipping(flipValue) {
+  return flipValue > 0.008 && flipValue < 0.992;
+}
+
+export function mesaUpSide(flipValue) {
+  return flipValue >= 0.5 ? 'belly' : 'top';
+}
+
+export function mesaFlipAngle(flipValue) {
+  return clamp(flipValue, 0, 1) * Math.PI;
+}
+
+export function mesaLocalToWorld(mesa, flipValue, localPos) {
+  const r = rotateAroundAxis(localPos, mesa.axis, mesaFlipAngle(flipValue));
+  return [mesa.center[0] + r[0], mesa.center[1] + r[1], mesa.center[2] + r[2]];
+}
+
+export function mesaWorldToLocal(mesa, flipValue, worldPos) {
+  const rel = [
+    worldPos[0] - mesa.center[0],
+    worldPos[1] - mesa.center[1],
+    worldPos[2] - mesa.center[2],
+  ];
+  return rotateAroundAxis(rel, mesa.axis, -mesaFlipAngle(flipValue));
+}
+
+// Column-major 4x4 matrix translating to mesa.center and rotating around mesa.axis
+export function mesaModelMatrix(mesa, flipValue) {
+  const angle = mesaFlipAngle(flipValue);
+  const [x, y, z] = mesa.axis;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const t = 1 - c;
+  return new Float32Array([
+    t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0,
+    t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0,
+    t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0,
+    mesa.center[0], mesa.center[1], mesa.center[2], 1,
+  ]);
+}
+
+export function stepMesaFlips(state, dt) {
+  for (let i = 0; i < state.world.mesas.length; i++) {
+    const ms = state.mesaState[i];
+    if (ms.animActive) {
+      ms.animTime += dt;
+      const u = clamp(ms.animTime / PHYSICS.flipDuration, 0, 1);
+      ms.flip = lerp(ms.animFrom, ms.animTo, easeInOutCubic(u));
+      if (u >= 1) {
+        ms.flip = ms.animTo;
+        ms.animActive = false;
+      }
+    }
+  }
+}
+
+export function triggerMesaFlip(state, mesaIndex, targetFlip = null) {
+  const ms = state.mesaState[mesaIndex];
+  if (!ms) return false;
+  const dest = targetFlip === null ? (ms.target >= 0.5 ? 0 : 1) : targetFlip;
+  if (Math.abs(ms.flip - dest) < 0.005 && !ms.animActive) return false;
+  ms.target = dest;
+  ms.animFrom = ms.flip;
+  ms.animTo = dest;
+  ms.animTime = 0;
+  ms.animActive = true;
+  state.lastFlippedMesa = mesaIndex;
+  return true;
+}
+
+// Compute articulated slab transform linking two rotating mesas
+export function computeSlabTransform(world, mesaState, slab) {
+  const br = world.bridges[slab.bridgeIndex];
+  const ma = world.mesas[br.fromMesa];
+  const mb = world.mesas[br.toMesa];
+  const fa = mesaState[br.fromMesa].flip;
+  const fb = mesaState[br.toMesa].flip;
+
+  // Keep bridge anchors anchored calmly near each mesa's rim with subtle flip roll
+  const aTilt = Math.sin(fa * Math.PI);
+  const bTilt = Math.sin(fb * Math.PI);
+  const start = [
+    ma.center[0] + br.startLocal[0],
+    ma.center[1] + ma.topY * 0.96 - aTilt * 1.4,
+    ma.center[2] + br.startLocal[2],
+  ];
+  const end = [
+    mb.center[0] + br.endLocal[0],
+    mb.center[1] + mb.topY * 0.96 - bTilt * 1.4,
+    mb.center[2] + br.endLocal[2],
+  ];
+  const t = slab.t;
+  const arch = Math.sin(t * Math.PI) * 1.4;
+  const wave = (aTilt * (1 - t) + bTilt * t) * Math.sin(t * Math.PI * 3.0) * 0.95;
+  const pos = [
+    lerp(start[0], end[0], t),
+    lerp(start[1], end[1], t) + arch + wave,
+    lerp(start[2], end[2], t),
+  ];
+  const flipRoll = (fa * (1 - t) + fb * t) * Math.PI + Math.sin(t * Math.PI) * (aTilt + bTilt) * 0.35;
+  const pitch = Math.atan2(end[1] - start[1], br.span) * 0.6;
+  return {
+    pos,
+    yaw: br.yaw,
+    pitch,
+    roll: flipRoll,
+    sx: slab.width,
+    sy: PHYSICS.slabThick,
+    sz: slab.length,
+  };
+}
