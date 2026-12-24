@@ -323,17 +323,19 @@ function buildHeroTopLandmark(b, kind, y) {
     }
     b.box(0, y + 5.4, 0, 2.0, 5.0, 2.0, PALETTE.brass);
   } else {
-    // Quartz Spire: dramatic cluster of pale rose-quartz prisms + flying arches
-    b.prism([0, 0], y - 0.1, y + 18.2, 3.1, 0.35, 6, PALETTE.quartz, 0.16, 1, 0.15, PALETTE.quartzWarm);
+    // Quartz Spire: sculpted cluster of pale rose-quartz prisms + flying arches
+    b.prism([0, 0], y - 0.1, y + 3.2, 5.2, 4.1, 6, PALETTE.sandstone, 0, 1, 0.15, PALETTE.ochre);
+    b.prism([0, 0], y + 2.8, y + 15.0, 3.6, 1.0, 6, PALETTE.quartz, 0.14, 1, 0.15, PALETTE.quartzWarm);
+    b.cone([0, 0], y + 15.0, y + 16.2, 1.0, 6, PALETTE.quartzWarm, 0.18, 1, 0.15);
     const subs = [
-      [3.8, 2.1, 10.6, 1.8], [-3.6, 2.6, 12.2, 2.0], [2.4, -3.9, 9.2, 1.6], [-2.9, -3.4, 8.6, 1.7],
+      [3.8, 2.1, 10.2, 1.9], [-3.6, 2.6, 11.4, 2.0], [2.4, -3.9, 8.8, 1.7], [-2.9, -3.4, 8.4, 1.75],
     ];
     for (const [sx, sz, h, rad] of subs) {
-      b.prism([sx, sz], y - 0.1, y + h, rad, 0.28, 6, PALETTE.quartzWarm, 0.22, 1, 0.4, PALETTE.terracotta);
+      b.prism([sx, sz], y - 0.1, y + h, rad, 0.45, 6, PALETTE.quartzWarm, 0.18, 1, 0.4, PALETTE.terracotta);
     }
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2;
-      b.arch(Math.cos(a) * 4.2, y, Math.sin(a) * 4.2, 4.8, 5.8, 0.9, 1.2, PALETTE.sandstone, -a + Math.PI * 0.5);
+      b.arch(Math.cos(a) * 4.4, y, Math.sin(a) * 4.4, 4.8, 5.8, 0.9, 1.2, PALETTE.sandstone, -a + Math.PI * 0.5);
     }
   }
 }
@@ -376,13 +378,17 @@ function buildHeroBellyLandmark(b, kind, y) {
       b.cone([Math.cos(a) * 5.8, Math.sin(a) * 5.8], y - 0.2, y - 7.8, 1.1, 4, PALETTE.crystalViolet, 0.62);
     }
   } else {
-    // Quartz Spire belly: towering crystal shrine sanctuary
-    b.cone([0, 0], y - 0.8, y - 17.8, 3.2, 6, PALETTE.crystal, 0.84);
+    // Quartz Spire belly: towering crystal shrine sanctuary with wide floating brass halo (zero clipping!)
+    b.cone([0, 0], y - 0.8, y - 16.4, 3.0, 6, PALETTE.crystal, 0.82);
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
-      b.cone([Math.cos(a) * 4.8, Math.sin(a) * 4.8], y - 0.4, y - (9.5 + (i % 2) * 3.8), 1.65, 5, i % 2 === 0 ? PALETTE.crystalViolet : PALETTE.crystal, 0.74);
+      b.cone([Math.cos(a) * 4.05, Math.sin(a) * 4.05], y - 0.4, y - (8.8 + (i % 2) * 3.0), 1.32, 5, i % 2 === 0 ? PALETTE.crystalViolet : PALETTE.crystal, 0.72);
     }
-    b.torus(0, y - 6.2, 0, 5.6, 0.42, 14, 4, PALETTE.brass, 0.34);
+    b.torus(0, y - 6.6, 0, 7.45, 0.34, 22, 5, PALETTE.brass, 0.36);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.35;
+      b.octa(Math.cos(a) * 7.85, y - 6.6, Math.sin(a) * 7.85, 0.45, 0.45, 0.45, PALETTE.mustard, 0.72, 1);
+    }
     // Stepped glowing altar pad around shrine
     b.prism([0, 0], y - 1.2, y - 0.1, 8.8, 9.6, 8, PALETTE.indigoRock, 0.22);
   }
@@ -415,8 +421,8 @@ export function buildOrreryRingsMesh() {
 
 export function buildSlabMesh() {
   const b = new MeshBuilder();
-  b.box(0, 0, 0, 1.0, 1.0, 1.0, PALETTE.sandstone);
-  b.box(0, 0.50, 0, 0.86, 0.14, 0.84, PALETTE.ivory, 0, 0);
+  b.box(0, 0, 0, 1.0, 1.0, 1.0, shade(PALETTE.sandstone, 0.88));
+  b.box(0, 0.50, 0, 0.86, 0.14, 0.84, shade(PALETTE.ivory, 0.86), 0, 0);
   b.box(-0.50, 0.08, 0, 0.10, 0.90, 0.55, PALETTE.brass, 0.08);
   b.box(0.50, 0.08, 0, 0.10, 0.90, 0.55, PALETTE.brass, 0.08);
   return b.build();
@@ -450,11 +456,11 @@ export function buildGateMesh(isThermal) {
   const b = new MeshBuilder();
   const frameCol = isThermal ? PALETTE.jadeLight : PALETTE.brass;
   const glowCol = isThermal ? PALETTE.crystal : PALETTE.mustard;
-  b.torus(0, 0, 0, 1.0, 0.095, 16, 5, frameCol, 0.22, 1, 'xy');
-  b.torus(0, 0, 0, 0.87, 0.045, 16, 4, glowCol, 0.88, 0, 'xy');
+  b.torus(0, 0, 0, 1.0, 0.064, 18, 5, frameCol, 0.22, 1, 'xy');
+  b.torus(0, 0, 0, 0.90, 0.032, 18, 4, glowCol, 0.86, 0, 'xy');
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;
-    b.octa(Math.cos(a) * 1.15, Math.sin(a) * 1.15, 0, 0.16, 0.16, 0.10, glowCol, 0.82, 1);
+    b.octa(Math.cos(a) * 1.11, Math.sin(a) * 1.11, 0, 0.11, 0.11, 0.08, glowCol, 0.84, 1);
   }
   return b.build();
 }
@@ -462,42 +468,57 @@ export function buildGateMesh(isThermal) {
 export function buildTravelerMesh() {
   const b = new MeshBuilder();
   // Boots (seated at y = 0)
-  b.box(-0.24, 0.30, 0, 0.28, 0.60, 0.34, PALETTE.ink);
-  b.box(0.24, 0.30, 0, 0.28, 0.60, 0.34, PALETTE.ink);
-  // Tunic
-  b.prism([0, 0], 0.58, 1.56, 0.48, 0.38, 6, PALETTE.jade);
+  b.box(-0.24, 0.30, 0, 0.29, 0.60, 0.36, PALETTE.ink);
+  b.box(0.24, 0.30, 0, 0.29, 0.60, 0.36, PALETTE.ink);
+  // Bright jade tunic with warm ivory sash for high dusk contrast
+  b.prism([0, 0], 0.58, 1.58, 0.50, 0.40, 6, PALETTE.jadeLight, 0.12);
+  b.box(0, 1.48, 0, 0.92, 0.18, 0.72, PALETTE.ivory, 0.18);
   // Leather backpack
-  b.box(0, 1.18, -0.44, 0.62, 0.72, 0.38, PALETTE.sandDeep);
-  // Terracotta short cape
-  b.tri([-0.44, 1.52, -0.22], [0.44, 1.52, -0.22], [0.58, 0.64, -0.68], PALETTE.terracotta, 0.04);
-  b.tri([-0.44, 1.52, -0.22], [0.58, 0.64, -0.68], [-0.58, 0.64, -0.68], PALETTE.terracottaDeep, 0.04);
-  // Head + brass goggled hood
-  b.octa(0, 1.88, 0, 0.38, 0.42, 0.38, PALETTE.ivory);
-  b.cone([0, -0.05], 1.72, 2.52, 0.52, 6, PALETTE.brass, 0.08);
-  b.box(0, 1.92, 0.34, 0.50, 0.18, 0.16, PALETTE.crystal, 0.72);
+  b.box(0, 1.18, -0.44, 0.64, 0.72, 0.38, PALETTE.sandstone, 0.08);
+  // Vivid terracotta hero cape (double-sided so neither front nor back is ever culled!)
+  b.tri([-0.50, 1.56, -0.20], [0.50, 1.56, -0.20], [0.78, 0.54, -0.82], PALETTE.terracotta, 0.24);
+  b.tri([-0.50, 1.56, -0.20], [0.78, 0.54, -0.82], [-0.78, 0.54, -0.82], PALETTE.terracotta, 0.18);
+  b.tri([-0.50, 1.56, -0.20], [0.78, 0.54, -0.82], [0.50, 1.56, -0.20], PALETTE.terracotta, 0.20);
+  b.tri([-0.50, 1.56, -0.20], [-0.78, 0.54, -0.82], [0.78, 0.54, -0.82], PALETTE.terracottaDeep, 0.16);
+  b.tri([-0.52, 1.56, -0.22], [0.52, 1.56, -0.22], [0.0, 1.18, -0.62], PALETTE.mustard, 0.28);
+  b.tri([-0.52, 1.56, -0.22], [0.0, 1.18, -0.62], [0.52, 1.56, -0.22], PALETTE.mustard, 0.24);
+  // Head + warm-lit brass goggled hood
+  b.octa(0, 1.90, 0, 0.40, 0.44, 0.40, PALETTE.ivory, 0.16);
+  b.cone([0, -0.05], 1.74, 2.58, 0.56, 6, PALETTE.mustard, 0.20);
+  b.box(0, 1.92, 0.36, 0.54, 0.20, 0.18, PALETTE.crystal, 0.92);
   // Surveying staff
-  b.box(0.58, 1.25, 0.18, 0.10, 2.35, 0.10, PALETTE.brassDark);
-  b.octa(0.58, 2.52, 0.18, 0.20, 0.28, 0.20, PALETTE.mustard, 0.80);
+  b.box(0.62, 1.28, 0.18, 0.11, 2.40, 0.11, PALETTE.brass, 0.12);
+  b.octa(0.62, 2.56, 0.18, 0.24, 0.32, 0.24, PALETTE.mustard, 0.95);
   return b.build();
 }
 
 export function buildGliderMesh() {
   const b = new MeshBuilder();
-  // Origami faceted delta wings (ivory sail + terracotta tips + jade keel)
-  b.box(0, 0.18, 0, 0.72, 0.42, 3.6, PALETTE.brass, 0.06);
-  // Left & right main wing
-  b.tri([0, 0.48, 1.8], [-3.8, 0.82, -1.2], [0, 0.56, -0.9], PALETTE.sail, 0.04);
-  b.tri([0, 0.48, 1.8], [0, 0.56, -0.9], [3.8, 0.82, -1.2], PALETTE.sail, 0.04);
-  // Terracotta wingtips
-  b.tri([-3.8, 0.82, -1.2], [-2.0, 0.65, -0.05], [-3.0, 0.42, -1.75], PALETTE.terracotta, 0.08);
-  b.tri([3.8, 0.82, -1.2], [3.0, 0.42, -1.75], [2.0, 0.65, -0.05], PALETTE.terracotta, 0.08);
-  // Tail fin
-  b.tri([0, 0.35, -1.1], [0, 1.65, -2.0], [0, 0.35, -2.1], PALETTE.jadeLight, 0.15);
+  // Origami faceted delta wings — double-sided proper winding (+Y top AND -Y underside!)
+  // so wings NEVER back-face cull into black ink shells from chase or ground angles!
+  b.box(0, 0.18, 0, 0.72, 0.42, 3.6, PALETTE.brass, 0.14);
+  // Left wing top (+Y normal) & underside (-Y normal)
+  b.tri([0, 0.48, 1.8], [0, 0.56, -0.9], [-3.8, 0.82, -1.2], PALETTE.sail, 0.22);
+  b.tri([0, 0.48, 1.8], [-3.8, 0.82, -1.2], [0, 0.56, -0.9], shade(PALETTE.ivory, 0.90), 0.14, 0);
+  // Right wing top (+Y normal) & underside (-Y normal)
+  b.tri([0, 0.48, 1.8], [3.8, 0.82, -1.2], [0, 0.56, -0.9], PALETTE.sail, 0.22);
+  b.tri([0, 0.48, 1.8], [0, 0.56, -0.9], [3.8, 0.82, -1.2], shade(PALETTE.ivory, 0.90), 0.14, 0);
+  // Bold terracotta wingtips (top + underside)
+  b.tri([-3.8, 0.82, -1.2], [-2.95, 0.48, -1.80], [-1.85, 0.64, 0.08], PALETTE.terracotta, 0.24);
+  b.tri([-3.8, 0.82, -1.2], [-1.85, 0.64, 0.08], [-2.95, 0.48, -1.80], PALETTE.terracottaDeep, 0.16, 0);
+  b.tri([3.8, 0.82, -1.2], [1.85, 0.64, 0.08], [2.95, 0.48, -1.80], PALETTE.terracotta, 0.24);
+  b.tri([3.8, 0.82, -1.2], [2.95, 0.48, -1.80], [1.85, 0.64, 0.08], PALETTE.terracottaDeep, 0.16, 0);
+  // Gold leading-edge spars (aligned exactly along delta wing leading edges!)
+  b.box(-1.90, 0.66, 0.30, 0.14, 0.12, 4.78, PALETTE.mustard, 0.30, 0, 0.9025);
+  b.box(1.90, 0.66, 0.30, 0.14, 0.12, 4.78, PALETTE.mustard, 0.30, 0, -0.9025);
+  // Tail fin (both sides!)
+  b.tri([0, 0.35, -1.1], [0, 1.65, -2.0], [0, 0.35, -2.1], PALETTE.jadeLight, 0.26);
+  b.tri([0, 0.35, -1.1], [0, 0.35, -2.1], [0, 1.65, -2.0], PALETTE.jade, 0.18, 0);
   // Nose crystal lamp
-  b.octa(0, 0.30, 1.98, 0.32, 0.26, 0.44, PALETTE.mustard, 0.88);
+  b.octa(0, 0.30, 1.98, 0.34, 0.28, 0.46, PALETTE.mustard, 0.92);
   // Twin landing skids
-  b.box(-0.56, -0.18, 0, 0.16, 0.14, 2.5, PALETTE.brassDark);
-  b.box(0.56, -0.18, 0, 0.16, 0.14, 2.5, PALETTE.brassDark);
+  b.box(-0.56, -0.18, 0, 0.16, 0.14, 2.5, PALETTE.brassDark, 0.08);
+  b.box(0.56, -0.18, 0, 0.16, 0.14, 2.5, PALETTE.brassDark, 0.08);
   return b.build();
 }
 
@@ -535,9 +556,12 @@ export function buildTerraceMeshes() {
 
 export function buildCloudPuffMesh() {
   const b = new MeshBuilder();
-  b.prism([0, 0], -0.5, 0.5, 1.0, 0.92, 7, PALETTE.ivory, 0.08, 0, 0, PALETTE.mist);
-  b.prism([0.52, 0.20], -0.25, 0.92, 0.58, 0.45, 6, PALETTE.sail, 0.10, 0, 0.3, PALETTE.mist);
-  b.prism([-0.46, -0.18], -0.35, 0.78, 0.54, 0.42, 6, PALETTE.sail, 0.08, 0, 0.6, PALETTE.mist);
+  // Soft wide layered pillow clouds (no outlines, uniform light colors for smooth cloud shader)
+  const top = [1.0, 1.0, 1.0];
+  const rim = [0.96, 0.97, 0.98];
+  b.prism([0, 0], -0.45, 0.42, 1.08, 0.90, 10, top, 0.0, 0, 0.1, rim);
+  b.prism([0.48, 0.20], -0.12, 0.86, 0.62, 0.44, 8, top, 0.0, 0, 0.35, rim);
+  b.prism([-0.46, -0.16], -0.16, 0.72, 0.58, 0.40, 8, top, 0.0, 0, 0.65, rim);
   return b.build();
 }
 

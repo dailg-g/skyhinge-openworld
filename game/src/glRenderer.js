@@ -128,22 +128,28 @@ precision highp float;
 in vec2 vUv;
 uniform vec3 uCamRight, uCamUp, uCamFwd;
 uniform float uTanHalfFov, uAspect;
-uniform vec3 uZenith, uMid, uHorizon, uSunDir, uSunDisc;
+uniform vec3 uZenith, uMid, uHorizon, uNadir, uSunDir, uSunDisc;
 out vec4 fragColor;
 void main() {
   vec3 dir = normalize(uCamFwd + uCamRight * (vUv.x * uAspect * uTanHalfFov) + uCamUp * (vUv.y * uTanHalfFov));
   float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
-  float band1 = smoothstep(0.36, 0.58, h);
-  float band2 = smoothstep(0.56, 0.90, h);
-  vec3 col = mix(uHorizon, uMid, band1);
+  // Multi-band sky gradient extending richly below horizon so dawn overview never looks flat
+  float lowBlend = smoothstep(0.16, 0.45, h);
+  float band1 = smoothstep(0.42, 0.58, h);
+  float band2 = smoothstep(0.56, 0.84, h);
+  vec3 col = mix(uNadir, uHorizon, lowBlend);
+  col = mix(col, uMid, band1);
   col = mix(col, uZenith, band2);
-  // Subtle lower haze glow
-  float glow = pow(clamp(1.0 - abs(dir.y + 0.02) * 3.4, 0.0, 1.0), 2.2);
-  col = mix(col, uHorizon, glow * 0.45);
-  // Striped paper-cut sun disc
+  // Subtle warm atmospheric haze band near horizon
+  float glow = pow(clamp(1.0 - abs(dir.y + 0.02) * 3.2, 0.0, 1.0), 2.1);
+  col = mix(col, uHorizon, glow * 0.36);
+  // Soft directional dawn/sun glow scattering
   float sdot = dot(dir, normalize(uSunDir));
+  float broadHalo = pow(clamp(sdot * 0.5 + 0.5, 0.0, 1.0), 7.0) * 0.13;
+  col += uSunDisc * broadHalo;
+  // Striped paper-cut sun disc
   float disc = smoothstep(0.9905, 0.9922, sdot);
-  float halo = smoothstep(0.92, 0.995, sdot) * 0.24;
+  float halo = smoothstep(0.91, 0.995, sdot) * 0.24;
   float stripe = smoothstep(0.36, 0.50, fract((dir.y - uSunDir.y) * 42.0));
   float cut = mix(1.0, stripe, smoothstep(0.05, -0.06, dir.y - uSunDir.y) * 0.85);
   col += uSunDisc * halo;
@@ -174,28 +180,37 @@ const MAIN_FS = `#version 300 es
 precision highp float;
 in vec3 vNrm, vCol, vWorld;
 in float vEmi;
-uniform vec3 uCamPos, uSunDir, uSunCol, uAmbWarm, uAmbCool, uFogCol, uTint;
-uniform float uFogDensity, uAlpha;
+uniform vec3 uCamPos, uSunDir, uSunCol, uAmbWarm, uAmbCool, uFogCol, uTint, uCloudShadow;
+uniform float uFogDensity, uAlpha, uSoftCloud;
 out vec4 fragColor;
 void main() {
   vec3 n = normalize(vNrm);
   float ndl = dot(n, normalize(uSunDir));
-  // 3-band stylized cel shading with slightly warmer lift for readable shadow facets
-  float cel = ndl > 0.42 ? 1.08 : (ndl > -0.05 ? 0.84 : 0.56);
-  vec3 fill = mix(uAmbCool, uAmbWarm, clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
-  vec3 lit = vCol * uTint * (fill * 0.52 + uSunCol * cel * 0.62);
-  // Subtle underside jade bounce so flipped bellies shimmer cleanly
-  float upBounce = clamp(-n.y, 0.0, 1.0) * 0.18;
-  lit += vec3(0.24, 0.72, 0.66) * upBounce * (0.4 + 0.6 * (1.0 - max(ndl, 0.0)));
-  // Rim bounce from sky / crystal sea
-  float rim = pow(clamp(1.0 - max(dot(n, normalize(uCamPos - vWorld)), 0.0), 0.0, 1.0), 3.0);
-  lit += uAmbCool * rim * 0.18;
-  // Blend crisp emissive channels (crystals, lit hinges, sun-seeds, gates)
-  vec3 col = mix(lit, vCol * uTint * 1.18, clamp(vEmi, 0.0, 0.92));
-  // Atmospheric distance fog
+  vec3 col;
   float dist = length(uCamPos - vWorld);
-  float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.38));
-  col = mix(col, uFogCol, clamp(fog, 0.0, 0.86));
+  if (uSoftCloud > 0.5) {
+    // Silky zero-speckle cloud shading: gentle continuous ivory-to-mist gradient
+    float soft = smoothstep(-0.65, 0.85, ndl * 0.45 + n.y * 0.65);
+    col = mix(uCloudShadow, uTint, soft);
+    float fog = 1.0 - exp(-pow(dist * uFogDensity * 1.18, 1.32));
+    col = mix(col, uFogCol, clamp(fog, 0.0, 0.90));
+  } else {
+    // 3-band stylized cel shading with clean shadow readability
+    float cel = ndl > 0.42 ? 1.08 : (ndl > -0.05 ? 0.85 : 0.62);
+    vec3 fill = mix(uAmbCool, uAmbWarm, clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
+    vec3 lit = vCol * uTint * (fill * 0.54 + uSunCol * cel * 0.62);
+    // Restrained underside jade bounce so flipped bellies shimmer without tinting pale quartz green
+    float upBounce = clamp(-n.y, 0.0, 1.0) * 0.11;
+    lit += vec3(0.24, 0.72, 0.66) * upBounce * (0.4 + 0.6 * (1.0 - max(ndl, 0.0)));
+    // Rim bounce from sky / crystal sea
+    float rim = pow(clamp(1.0 - max(dot(n, normalize(uCamPos - vWorld)), 0.0), 0.0, 1.0), 3.0);
+    lit += uAmbCool * rim * 0.18;
+    // Blend crisp emissive channels (crystals, lit hinges, sun-seeds, gates)
+    col = mix(lit, vCol * uTint * 1.18, clamp(vEmi, 0.0, 0.92));
+    // Atmospheric distance fog
+    float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.38));
+    col = mix(col, uFogCol, clamp(fog, 0.0, 0.86));
+  }
   fragColor = vec4(col, uAlpha);
 }`;
 
@@ -206,12 +221,13 @@ layout(location=1) in vec3 aSmNrm;
 layout(location=2) in float aOut;
 uniform mat4 uVP, uModel;
 uniform vec3 uCamPos;
+uniform float uOutScale;
 out float vFade;
 void main() {
   vec4 wp = uModel * vec4(aPos, 1.0);
   float d = length(uCamPos - wp.xyz);
   float fade = aOut * (1.0 - smoothstep(105.0, 215.0, d));
-  float width = clamp(0.055 + d * 0.0014, 0.06, 0.24) * fade;
+  float width = clamp(0.055 + d * 0.0014, 0.06, 0.24) * fade * uOutScale;
   vec3 wn = normalize(mat3(uModel) * aSmNrm);
   vec4 extr = vec4(wp.xyz + wn * width, 1.0);
   vFade = fade;
@@ -363,6 +379,7 @@ export function createGLRenderer(canvas, world) {
     zenith: gl.getUniformLocation(skyProg, 'uZenith'),
     mid: gl.getUniformLocation(skyProg, 'uMid'),
     horizon: gl.getUniformLocation(skyProg, 'uHorizon'),
+    nadir: gl.getUniformLocation(skyProg, 'uNadir'),
     sunDir: gl.getUniformLocation(skyProg, 'uSunDir'),
     sunDisc: gl.getUniformLocation(skyProg, 'uSunDisc'),
   };
@@ -378,12 +395,15 @@ export function createGLRenderer(canvas, world) {
     fogCol: gl.getUniformLocation(mainProg, 'uFogCol'),
     fogDensity: gl.getUniformLocation(mainProg, 'uFogDensity'),
     tint: gl.getUniformLocation(mainProg, 'uTint'),
+    cloudShadow: gl.getUniformLocation(mainProg, 'uCloudShadow'),
+    softCloud: gl.getUniformLocation(mainProg, 'uSoftCloud'),
     alpha: gl.getUniformLocation(mainProg, 'uAlpha'),
   };
   const uOut = {
     vp: gl.getUniformLocation(outProg, 'uVP'),
     model: gl.getUniformLocation(outProg, 'uModel'),
     cam: gl.getUniformLocation(outProg, 'uCamPos'),
+    outScale: gl.getUniformLocation(outProg, 'uOutScale'),
     ink: gl.getUniformLocation(outProg, 'uInkCol'),
     fog: gl.getUniformLocation(outProg, 'uFogCol'),
   };
@@ -456,6 +476,7 @@ export function createGLRenderer(canvas, world) {
     gl.uniform3fv(uSky.zenith, mood.zenith);
     gl.uniform3fv(uSky.mid, mood.mid);
     gl.uniform3fv(uSky.horizon, mood.horizon);
+    gl.uniform3fv(uSky.nadir, mood.nadir || mood.horizon);
     gl.uniform3fv(uSky.sunDir, mood.sunDir);
     gl.uniform3fv(uSky.sunDisc, mood.sunDisc);
     gl.bindVertexArray(skyVao);
@@ -473,14 +494,14 @@ export function createGLRenderer(canvas, world) {
       const flip = state.mesaState[i].flip;
       const mMat = mesaModelMatrix(m, flip);
       mesaMats.push(mMat);
-      drawList.push({ mesh: meshes.mesas[i], mat: mMat, tint: [1, 1, 1], outline: true });
+      drawList.push({ mesh: meshes.mesas[i], mat: mMat, tint: [1, 1, 1], outline: true, outScale: 0.84 });
 
       if (m.kind === 'mill') {
         const local = mat4TRS([0, m.topY + 9.2, 4.15], 0, 0, time * 1.15, 1, 1, 1);
-        drawList.push({ mesh: meshes.millRotor, mat: mat4Mul(mMat, local), tint: [1, 1, 1], outline: true });
+        drawList.push({ mesh: meshes.millRotor, mat: mat4Mul(mMat, local), tint: [1, 1, 1], outline: true, outScale: 0.78 });
       } else if (m.kind === 'orrery') {
         const local = mat4TRS([0, m.topY + 8.4, 0], time * 0.55, 0.25, time * 0.28, 1, 1, 1);
-        drawList.push({ mesh: meshes.orreryRings, mat: mat4Mul(mMat, local), tint: [1, 1, 1], outline: true });
+        drawList.push({ mesh: meshes.orreryRings, mat: mat4Mul(mMat, local), tint: [1, 1, 1], outline: true, outScale: 0.75 });
       }
     }
 
@@ -522,7 +543,8 @@ export function createGLRenderer(canvas, world) {
       shadowList.push({ mat: mat4Mul(mMat, shLocal), alpha: 0.28 });
     }
 
-    // 256 terraces
+    // 256 terraces + soft grounded AO contact shadows for every prop & stone pillar!
+    const terraceShadowRad = { house: 1.85, arch: 1.95, banner: 0.85, pine: 1.55, obelisk: 1.05, crystal: 1.45, shroom: 1.25 };
     for (const tr of state.world.terraces) {
       const mMat = mesaMats[tr.mesaIndex];
       const roll = tr.side === 'belly' ? Math.PI : 0;
@@ -532,10 +554,15 @@ export function createGLRenderer(canvas, world) {
         mat: mat4Mul(mMat, local),
         tint: [1, 1, 1],
         outline: tr.kind !== 'crystal',
+        outScale: 0.65,
       });
+      const shOff = tr.side === 'belly' ? -0.10 : 0.10;
+      const sr = (terraceShadowRad[tr.kind] || 1.2) * tr.scale;
+      const shLocal = mat4TRS([tr.localPos[0], tr.localPos[1] + shOff, tr.localPos[2]], tr.yaw, 0, roll, sr, 1, sr * (tr.kind === 'arch' ? 0.68 : 0.92));
+      shadowList.push({ mat: mat4Mul(mMat, shLocal), alpha: tr.kind === 'banner' ? 0.24 : 0.36 });
     }
 
-    // 192 flip-slabs
+    // 192 flip-slabs (softened outline prevents aliasing moire on distant bridges!)
     for (const sl of state.world.slabs) {
       const tr = computeSlabTransform(state.world, state.mesaState, sl);
       drawList.push({
@@ -543,23 +570,27 @@ export function createGLRenderer(canvas, world) {
         mat: mat4TRS(tr.pos, tr.yaw, tr.pitch, tr.roll, tr.sx, tr.sy, tr.sz),
         tint: [1, 1, 1],
         outline: true,
+        outScale: 0.36,
       });
     }
 
-    // 48 ring-gates
+    // 48 ring-gates (subtly scaled down in panoramic atlas overview for crisp legibility)
+    const gateScale = state.showAtlasRoutes ? 0.78 : 1.0;
     for (const gt of state.world.gates) {
       const passed = state.gatesPassed.has(gt.id);
       const isThermal = gt.group === 'thermal';
       const spin = passed ? 0.35 : 0;
+      const r = gt.radius * gateScale;
       drawList.push({
         mesh: isThermal ? meshes.gateThermal : meshes.gateRoute,
-        mat: mat4TRS(gt.pos, gt.yaw, spin, time * (isThermal ? 0.4 : 0.15), gt.radius, gt.radius, gt.radius),
-        tint: passed ? [1.12, 1.15, 0.92] : [1, 1, 1],
+        mat: mat4TRS(gt.pos, gt.yaw, spin, time * (isThermal ? 0.4 : 0.15), r, r, r),
+        tint: passed ? [1.10, 1.12, 0.94] : [1, 1, 1],
         outline: true,
+        outScale: state.showAtlasRoutes ? 0.38 : 0.52,
       });
     }
 
-    // Clouds (soft paper-cut layers, no outlines)
+    // Clouds (soft zero-speckle pillow layers, dedicated smooth cloud shader!)
     for (const cl of state.world.clouds) {
       const driftX = Math.sin(time * 0.04 * cl.speed + cl.rot) * 6.0;
       drawList.push({
@@ -567,15 +598,21 @@ export function createGLRenderer(canvas, world) {
         mat: mat4TRS([cl.x + driftX, cl.y, cl.z], cl.rot, 0, 0, cl.sx, cl.sy, cl.sz),
         tint: mood.cloudTop,
         outline: false,
+        softCloud: true,
       });
     }
 
-    // Soaring silhouette birds
+    // Soaring silhouette birds (skip any bird crossing directly across the dusk sun disc!)
+    const sNorm = v3Norm(mood.sunDir);
     for (const bd of state.world.birds) {
       const a = bd.phase + time * bd.speed;
       const bx = Math.cos(a) * bd.radius;
       const bz = Math.sin(a) * bd.radius;
       const by = bd.height + Math.sin(time * 1.4 + bd.phase * 3) * 1.8;
+      if (state.mood === 'DUSK') {
+        const bDir = v3Norm(v3Sub([bx, by, bz], eye));
+        if (bDir[0] * sNorm[0] + bDir[1] * sNorm[1] + bDir[2] * sNorm[2] > 0.955) continue;
+      }
       const flap = Math.sin(time * 7.0 + bd.phase * 5) * 0.25;
       drawList.push({
         mesh: meshes.bird,
@@ -594,31 +631,34 @@ export function createGLRenderer(canvas, world) {
       outline: true,
     });
     if (state.mode === 'FOOT') {
-      shadowList.push({ mat: mat4TRS([g.pos[0], g.pos[1] - 0.14, g.pos[2]], g.yaw, 0, 0, 3.2, 1, 2.2), alpha: 0.34 });
+      shadowList.push({ mat: mat4TRS([g.pos[0], g.pos[1] - 0.18, g.pos[2]], g.yaw, 0, 0, 3.8, 1, 2.5), alpha: 0.40 });
     }
 
     // Traveler (hidden inside glider cockpit during flight or rendered seated)
     const p = state.player;
     if (state.mode === 'FOOT') {
       const bob = p.grounded && p.speed > 0.5 ? Math.abs(Math.sin(p.walkPhase)) * 0.20 : 0;
+      const pScale = 1.18;
       drawList.push({
         mesh: meshes.traveler,
-        mat: mat4TRS([p.pos[0], p.pos[1] + bob, p.pos[2]], p.yaw, 0, 0, 1.05, 1.05, 1.05),
+        mat: mat4TRS([p.pos[0], p.pos[1] + bob, p.pos[2]], p.yaw, 0, 0, pScale, pScale, pScale),
         tint: [1, 1, 1],
         outline: true,
+        outScale: 0.95,
       });
       const sc = Math.max(0.45, 1.0 - p.groundedClearance * 0.08);
       shadowList.push({
-        mat: mat4TRS([p.pos[0], p.pos[1] - p.groundedClearance + 0.08, p.pos[2]], 0, 0, 0, 1.35 * sc, 1, 1.35 * sc),
-        alpha: 0.42 * sc,
+        mat: mat4TRS([p.pos[0], p.pos[1] - p.groundedClearance + 0.08, p.pos[2]], 0, 0, 0, 1.75 * sc, 1, 1.75 * sc),
+        alpha: 0.48 * sc,
       });
     } else {
       // Compact seated pilot torso on glider
       drawList.push({
         mesh: meshes.traveler,
-        mat: mat4TRS([g.pos[0], g.pos[1] + 0.22, g.pos[2] - 0.1], g.yaw, g.pitch - 0.3, g.bank, 0.78, 0.78, 0.78),
+        mat: mat4TRS([g.pos[0], g.pos[1] + 0.24, g.pos[2] - 0.08], g.yaw, g.pitch - 0.28, g.bank, 0.86, 0.86, 0.86),
         tint: [1, 1, 1],
         outline: true,
+        outScale: 0.90,
       });
     }
 
@@ -635,6 +675,7 @@ export function createGLRenderer(canvas, world) {
     gl.uniform3fv(uMain.ambWarm, mood.ambientWarm);
     gl.uniform3fv(uMain.ambCool, mood.ambientCool);
     gl.uniform3fv(uMain.fogCol, mood.fogColor);
+    gl.uniform3fv(uMain.cloudShadow, mood.cloudShadow || mood.cloudSide);
     gl.uniform1f(uMain.fogDensity, mood.fogDensity);
     gl.uniform1f(uMain.alpha, 1.0);
 
@@ -642,6 +683,7 @@ export function createGLRenderer(canvas, world) {
       gl.uniformMatrix4fv(uMain.model, false, item.mat);
       gl.uniformMatrix3fv(uMain.nrm, false, mat3FromMat4(item.mat));
       gl.uniform3fv(uMain.tint, item.tint);
+      gl.uniform1f(uMain.softCloud, item.softCloud ? 1.0 : 0.0);
       gl.bindVertexArray(item.mesh.vao);
       gl.drawArrays(gl.TRIANGLES, 0, item.mesh.count);
     }
@@ -656,6 +698,7 @@ export function createGLRenderer(canvas, world) {
 
     for (const item of drawList) {
       if (!item.outline) continue;
+      gl.uniform1f(uOut.outScale, item.outScale ?? 1.0);
       gl.uniformMatrix4fv(uOut.model, false, item.mat);
       gl.bindVertexArray(item.mesh.outVao);
       gl.drawArrays(gl.TRIANGLES, 0, item.mesh.count);
@@ -722,67 +765,59 @@ export function createGLRenderer(canvas, world) {
       }
     }
 
-    // Glider golden wingtip ribbons
+    // Glider dual-sided golden wingtip airflow ribbons (crossed planes for full 3D visibility)
     if (state.trails.length >= 2) {
       for (let i = 0; i < state.trails.length - 1; i++) {
         const t0 = state.trails[i];
         const t1 = state.trails[i + 1];
-        const a0 = (i / state.trails.length) * 0.72 * Math.max(0, 1 - t0.age / 1.8);
-        const a1 = ((i + 1) / state.trails.length) * 0.72 * Math.max(0, 1 - t1.age / 1.8);
-        const hw = 0.26;
-        const cl0 = [0.98, 0.80, 0.18, a0];
-        const cl1 = [0.98, 0.80, 0.18, a1];
-        pushTri(fxVerts, [t0.l[0], t0.l[1] - hw, t0.l[2]], [t1.l[0], t1.l[1] - hw, t1.l[2]], [t1.l[0], t1.l[1] + hw, t1.l[2]], cl0, cl1, cl1);
-        pushTri(fxVerts, [t0.l[0], t0.l[1] - hw, t0.l[2]], [t1.l[0], t1.l[1] + hw, t1.l[2]], [t0.l[0], t0.l[1] + hw, t0.l[2]], cl0, cl1, cl0);
-        pushTri(fxVerts, [t0.r[0], t0.r[1] - hw, t0.r[2]], [t1.r[0], t1.r[1] - hw, t1.r[2]], [t1.r[0], t1.r[1] + hw, t1.r[2]], cl0, cl1, cl1);
-        pushTri(fxVerts, [t0.r[0], t0.r[1] - hw, t0.r[2]], [t1.r[0], t1.r[1] + hw, t1.r[2]], [t0.r[0], t0.r[1] + hw, t0.r[2]], cl0, cl1, cl0);
+        const u0 = i / (state.trails.length - 1);
+        const u1 = (i + 1) / (state.trails.length - 1);
+        const a0 = u0 * 0.82 * Math.max(0, 1 - t0.age / 1.8);
+        const a1 = u1 * 0.82 * Math.max(0, 1 - t1.age / 1.8);
+        const hw0 = 0.03 + u0 * 0.11;
+        const hw1 = 0.03 + u1 * 0.11;
+        const cl0 = [1.0, 0.84, 0.24, a0];
+        const cl1 = [1.0, 0.92, 0.52, a1];
+        // Vertical sheet + horizontal sheet on both left and right wingtips
+        for (const side of ['l', 'r']) {
+          const p0 = t0[side];
+          const p1 = t1[side];
+          pushTri(fxVerts, [p0[0], p0[1] - hw0, p0[2]], [p1[0], p1[1] - hw1, p1[2]], [p1[0], p1[1] + hw1, p1[2]], cl0, cl1, cl1);
+          pushTri(fxVerts, [p0[0], p0[1] - hw0, p0[2]], [p1[0], p1[1] + hw1, p1[2]], [p0[0], p0[1] + hw0, p0[2]], cl0, cl1, cl0);
+          pushTri(fxVerts, [p0[0] - hw0, p0[1], p0[2]], [p1[0] - hw1, p1[1], p1[2]], [p1[0] + hw1, p1[1], p1[2]], cl0, cl1, cl1);
+          pushTri(fxVerts, [p0[0] - hw0, p0[1], p0[2]], [p1[0] + hw1, p1[1], p1[2]], [p0[0] + hw0, p0[1], p0[2]], cl0, cl1, cl0);
+        }
       }
     }
 
-    // Golden sky-atlas constellation routes connecting all 6 lit mesas (completion / atlas shot)
+    // Golden sky-atlas outer constellation loop connecting all 6 lit mesas (clean, uncluttered!)
     if (state.completed || state.showAtlasRoutes) {
       const n = state.world.mesas.length;
       for (let i = 0; i < n; i++) {
         const a = state.world.mesas[i].center;
         const b = state.world.mesas[(i + 1) % n].center;
-        const segs = 20;
+        const segs = 22;
         for (let s = 0; s < segs; s++) {
           const u0 = s / segs;
           const u1 = (s + 1) / segs;
           const p0 = [
             a[0] + (b[0] - a[0]) * u0,
-            a[1] + (b[1] - a[1]) * u0 + 18 + Math.sin(u0 * Math.PI) * 14,
+            a[1] + (b[1] - a[1]) * u0 + 18 + Math.sin(u0 * Math.PI) * 11,
             a[2] + (b[2] - a[2]) * u0,
           ];
           const p1 = [
             a[0] + (b[0] - a[0]) * u1,
-            a[1] + (b[1] - a[1]) * u1 + 18 + Math.sin(u1 * Math.PI) * 14,
+            a[1] + (b[1] - a[1]) * u1 + 18 + Math.sin(u1 * Math.PI) * 11,
             a[2] + (b[2] - a[2]) * u1,
           ];
           const dx = b[0] - a[0];
           const dz = b[2] - a[2];
           const dl = Math.hypot(dx, dz) || 1;
-          const px = (-dz / dl) * 0.98;
-          const pz = (dx / dl) * 0.98;
-          const col = [0.99, 0.82, 0.24, 0.84];
+          const px = (-dz / dl) * 0.68;
+          const pz = (dx / dl) * 0.68;
+          const col = [0.99, 0.82, 0.24, 0.72];
           pushTri(fxVerts, [p0[0] - px, p0[1], p0[2] - pz], [p1[0] - px, p1[1], p1[2] - pz], [p1[0] + px, p1[1], p1[2] + pz], col);
           pushTri(fxVerts, [p0[0] - px, p0[1], p0[2] - pz], [p1[0] + px, p1[1], p1[2] + pz], [p0[0] + px, p0[1], p0[2] + pz], col);
-        }
-      }
-      // Subtle diagonal star chords across the atlas
-      const chords = [[0, 3], [1, 4], [2, 5]];
-      for (const [ia, ib] of chords) {
-        const a = state.world.mesas[ia].center;
-        const b = state.world.mesas[ib].center;
-        const segs = 16;
-        for (let s = 0; s < segs; s++) {
-          const u0 = s / segs;
-          const u1 = (s + 1) / segs;
-          const p0 = [a[0] + (b[0] - a[0]) * u0, 26 + Math.sin(u0 * Math.PI) * 18, a[2] + (b[2] - a[2]) * u0];
-          const p1 = [a[0] + (b[0] - a[0]) * u1, 26 + Math.sin(u1 * Math.PI) * 18, a[2] + (b[2] - a[2]) * u1];
-          const col = [0.37, 0.90, 0.77, 0.42];
-          pushTri(fxVerts, [p0[0] - 0.36, p0[1], p0[2]], [p1[0] - 0.36, p1[1], p1[2]], [p1[0] + 0.36, p1[1], p1[2]], col);
-          pushTri(fxVerts, [p0[0] - 0.36, p0[1], p0[2]], [p1[0] + 0.36, p1[1], p1[2]], [p0[0] + 0.36, p0[1], p0[2]], col);
         }
       }
     }

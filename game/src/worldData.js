@@ -6,7 +6,7 @@ import { COUNTS_TARGET, MESA_NAMES, MESA_SHORT, PHYSICS } from './config.js';
 import { mulberry32, v3Norm } from './random.js';
 
 const BASE_LAYOUT = [
-  { kind: 'citadel', x: 0, y: 2, z: 66, radius: 22.0, axis: 1.28 },
+  { kind: 'citadel', x: 0, y: 2, z: 66, radius: 22.0, axis: 0.46 },
   { kind: 'aqueduct', x: 64, y: 8, z: 32, radius: 18.2, axis: -0.78 },
   { kind: 'observatory', x: 60, y: 12, z: -42, radius: 18.6, axis: 0.56 },
   { kind: 'mill', x: 0, y: 6, z: -76, radius: 19.2, axis: -0.22 },
@@ -171,7 +171,7 @@ export function worldData(seed = 1) {
         bridgeIndex: b,
         pos: [px + br.perp[0] * lateral, py, pz + br.perp[2] * lateral],
         yaw: br.yaw,
-        radius: 5.4,
+        radius: 4.3,
       });
     }
   }
@@ -185,8 +185,8 @@ export function worldData(seed = 1) {
       group: 'thermal',
       bridgeIndex: -1,
       pos: [Math.cos(a) * rad, py, Math.sin(a) * rad],
-      yaw: a,
-      radius: 6.2,
+      yaw: a + Math.PI * 0.5,
+      radius: 4.8,
     });
   }
 
@@ -241,14 +241,14 @@ export function worldData(seed = 1) {
   const clouds = [];
   for (let i = 0; i < 42; i++) {
     const a = (i / 42) * Math.PI * 2 + rng() * 0.14;
-    const rad = i < 16 ? 25 + rng() * 72 : 105 + rng() * 125;
+    const rad = i < 16 ? 20 + rng() * 78 : 102 + rng() * 165;
     clouds.push({
       x: Math.cos(a) * rad,
-      y: -30 - rng() * 16 + (i < 16 ? -6 : 6),
+      y: -34 - rng() * 14 + (i < 16 ? -4 : 5),
       z: Math.sin(a) * rad,
-      sx: 16 + rng() * 24,
-      sy: 2.2 + rng() * 2.8,
-      sz: 12 + rng() * 18,
+      sx: 22 + rng() * 30,
+      sy: 2.0 + rng() * 2.4,
+      sz: 17 + rng() * 24,
       rot: rng() * Math.PI * 2,
       speed: 0.4 + rng() * 0.8,
     });

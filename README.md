@@ -1,8 +1,8 @@
 SKYHINGE — Pull any wind-spire to fold a sky-island upside down; its shadowed belly becomes sunlit ground (6 mesas · 12 hinges · 24 sun-seeds · 48 ring-gates · 192 flip-slabs · 256 terraces)
 
-[![make.fun entry](https://make.fun/badge/competition/best-open-world-game-20261224-0000.svg)](https://make.fun/competitions/best-open-world-game-20261224-0000)
-[![GitHub repo](https://img.shields.io/badge/github-dailg--g%2Fskyhinge--openworld-D45B3E?logo=github)](https://github.com/dailg-g/skyhinge-openworld)
-[![License MIT](https://img.shields.io/badge/license-MIT-1E847F)](./LICENSE)
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/dailg-g/skyhinge-openworld/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/dailg-g/skyhinge-openworld/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 
 A zero-dependency, offline WebGL2 + Canvas 2D open world built for the `best-open-world-game-20261224-0000` competition. Every island has two playable worlds fused across an equatorial brass hinge ring: sunlit terracotta strongholds on the top face, and glowing jade-crystal caverns on the shadowed belly.
 
@@ -62,7 +62,7 @@ Expected deterministic output for `seed = 1`:
 node serve.ts --port 8080
 # Open http://localhost:8080
 
-MAKEFUN_OUTPUT_DIR=./out node main.ts
+MAKEFUN_OUTPUT_DIR=../skyhinge-out node main.ts
 ```
 
 ## Source Map (`game/`)

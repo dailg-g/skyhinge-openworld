@@ -32,38 +32,38 @@ export function renderHUD(canvas, state) {
   const stroke = dark ? 'rgba(242, 183, 5, 0.50)' : PALETTE.inkHex;
   const muted = dark ? 'rgba(198, 222, 214, 0.78)' : 'rgba(44, 30, 22, 0.68)';
 
-  const pad = 20;
+  const pad = 14;
 
-  // 1. Top-center banner (full hero title on cover/hinge, slim badge during flight/play)
+  // 1. Top-center banner (compact crisp banner on cover so 3D island breathes freely)
   const isCover = state.shotId === 'hinge';
   if (isCover) {
     const bw = 468;
-    const bh = 78;
+    const bh = 54;
     const bx = (W - bw) * 0.5;
-    const by = 16;
-    rrect(ctx, bx, by, bw, bh, 14);
-    ctx.fillStyle = panelBg;
+    const by = 12;
+    rrect(ctx, bx, by, bw, bh, 12);
+    ctx.fillStyle = 'rgba(246, 238, 220, 0.90)';
     ctx.fill();
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.2;
     ctx.strokeStyle = stroke;
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 32px "Segoe UI", sans-serif';
+    ctx.font = '900 24px "Segoe UI", sans-serif';
     ctx.fillStyle = PALETTE.inkHex;
-    ctx.fillText('SKYHINGE', W * 0.5, by + 26);
-    ctx.font = '700 10.5px "Segoe UI", sans-serif';
+    ctx.fillText('SKYHINGE', W * 0.5 - 122, by + 23);
+    ctx.font = '800 9.5px "Segoe UI", sans-serif';
     ctx.fillStyle = PALETTE.terracottaHex;
-    ctx.fillText('FLIP ANY SKY-ISLAND UPSIDE DOWN · SHADOWED BELLY BECOMES GROUND', W * 0.5, by + 49);
-    ctx.font = '800 10px "Segoe UI", sans-serif';
+    ctx.fillText('FLIP ANY ISLAND · BELLY BECOMES GROUND', W * 0.5 + 88, by + 21);
+    ctx.font = '800 9.5px "Segoe UI", sans-serif';
     ctx.fillStyle = PALETTE.jadeHex;
-    ctx.fillText('6 MESAS · 12 HINGES · 24 SEEDS · 48 GATES · 192 SLABS · 256 TERRACES', W * 0.5, by + 65);
+    ctx.fillText('6 MESAS · 12 HINGES · 24 SEEDS · 48 GATES · 192 SLABS · 256 TERRACES', W * 0.5, by + 42);
   } else if (!state.showAtlasCard) {
     const bw = 326;
-    const bh = 38;
+    const bh = 36;
     const bx = (W - bw) * 0.5;
-    const by = 16;
+    const by = 12;
     rrect(ctx, bx, by, bw, bh, 18);
     ctx.fillStyle = panelBg;
     ctx.fill();
@@ -80,10 +80,10 @@ export function renderHUD(canvas, state) {
     ctx.fillText('6 · 12 · 24 · 48 · 192 · 256', W * 0.5 + 54, by + bh * 0.5 + 1);
   }
 
-  // 2. Top-left instrument counters
-  {
-    const lw = 228;
-    const lh = 132;
+  // 2. Top-left instrument counters (hidden on completion / atlas postcard!)
+  if (!state.showAtlasCard) {
+    const lw = 206;
+    const lh = 118;
     rrect(ctx, pad, pad, lw, lh, 12);
     ctx.fillStyle = panelBg;
     ctx.fill();
@@ -98,26 +98,26 @@ export function renderHUD(canvas, state) {
       ['MODE', state.mode === 'GLIDER' ? 'GLIDER [V]' : 'FOOT [V]', dark ? '#5FE3C2' : PALETTE.cobaltHex],
     ];
     rows.forEach(([label, val, accent], i) => {
-      const ry = pad + 24 + i * 28;
-      ctx.font = '800 11px "Segoe UI", sans-serif';
+      const ry = pad + 21 + i * 25.5;
+      ctx.font = '800 10.5px "Segoe UI", sans-serif';
       ctx.fillStyle = muted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, pad + 14, ry);
-      ctx.font = '900 20px "Segoe UI", sans-serif';
+      ctx.fillText(label, pad + 12, ry);
+      ctx.font = '900 18.5px "Segoe UI", sans-serif';
       ctx.fillStyle = i === 3 ? accent : ink;
       ctx.textAlign = 'right';
-      ctx.fillText(val, pad + lw - 14, ry);
+      ctx.fillText(val, pad + lw - 12, ry);
       if (i < 3) {
         ctx.fillStyle = accent;
-        ctx.fillRect(pad + 14, ry + 11, lw - 28, 2);
+        ctx.fillRect(pad + 12, ry + 10.5, lw - 24, 2);
       }
     });
   }
 
   // 3. Top-right WORLD MAP + spacious 2-row legend
-  const mapW = 248;
-  const mapH = 198;
+  const mapW = 228;
+  const mapH = 184;
   if (!state.showAtlasCard) {
     drawWorldMap(ctx, state, { x: W - mapW - pad, y: pad, w: mapW, h: mapH }, dark, false);
   }
@@ -201,8 +201,8 @@ export function renderHUD(canvas, state) {
 
   // 5. Bottom-right flip inclinometer & airspeed gauge
   if (!state.showAtlasCard) {
-    const rw = 318;
-    const rh = 118;
+    const rw = 374;
+    const rh = 116;
     const rx = W - rw - pad;
     const ry = H - rh - pad;
     rrect(ctx, rx, ry, rw, rh, 12);
@@ -223,7 +223,7 @@ export function renderHUD(canvas, state) {
 
     // Semi-circular inclinometer dial
     const dialX = rx + 50;
-    const dialY = ry + 52;
+    const dialY = ry + 50;
     ctx.beginPath();
     ctx.arc(dialX, dialY, 26, Math.PI, 0, false);
     ctx.lineWidth = 5;
@@ -246,22 +246,22 @@ export function renderHUD(canvas, state) {
     // Text readouts
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 10px "Segoe UI", sans-serif';
+    ctx.font = '800 10.5px "Segoe UI", sans-serif';
     ctx.fillStyle = muted;
-    ctx.fillText(state.world.mesas[mIdx].short, rx + 90, ry + 26);
+    ctx.fillText(state.world.mesas[mIdx].short, rx + 92, ry + 25);
 
     ctx.font = '900 24px "Segoe UI", sans-serif';
     ctx.fillStyle = flipping ? '#F2B705' : (mesaUpSide(ms.flip) === 'belly' ? (dark ? '#5FE3C2' : PALETTE.jadeHex) : ink);
-    ctx.fillText(sideLabel, rx + 90, ry + 52);
+    ctx.fillText(sideLabel, rx + 92, ry + 50);
 
-    ctx.font = '900 18px "Segoe UI", sans-serif';
+    ctx.font = '900 19px "Segoe UI", sans-serif';
     ctx.fillStyle = PALETTE.terracottaHex;
     ctx.textAlign = 'right';
     ctx.fillText(`${knots} KT`, rx + rw - 14, ry + 26);
 
     // Thermal bar
     const barX = rx + 14;
-    const barY = ry + 78;
+    const barY = ry + 73;
     const barW = rw - 28;
     rrect(ctx, barX, barY, barW, 8, 4);
     ctx.fillStyle = dark ? 'rgba(255,255,255,0.14)' : 'rgba(44,30,22,0.16)';
@@ -270,22 +270,22 @@ export function renderHUD(canvas, state) {
     ctx.fillStyle = state.mode === 'GLIDER' ? '#5FE3C2' : '#F2B705';
     ctx.fill();
 
-    ctx.font = '700 9px "Segoe UI", sans-serif';
-    ctx.fillStyle = muted;
+    ctx.font = '800 10.5px "Segoe UI", sans-serif';
+    ctx.fillStyle = dark ? 'rgba(246, 232, 204, 0.88)' : PALETTE.inkHex;
     ctx.textAlign = 'center';
-    ctx.fillText('[E] PULL · [F] FLIP · [V] GLIDE · [G] CALL · [TAB] MAP · [R] RESET', rx + rw * 0.5, ry + 102);
+    ctx.fillText('[E] PULL · [F] FLIP · [V] GLIDE · [G] CALL · [TAB] MAP · [R] RESET', rx + rw * 0.5, ry + 98);
   }
 
   // 6. Bottom-center contextual action prompt button
-  const promptText = state.forcedPrompt || (() => {
-    if (state.showAtlasCard || state.mode !== 'FOOT') return '';
+  const promptText = state.showAtlasCard ? '' : (state.forcedPrompt || (() => {
+    if (state.mode !== 'FOOT') return '';
     const near = findNearestInteract(state);
     if (!near) return '';
     if (near.type === 'hinge') return near.lit ? '[E] FLIP MESA' : '[E] PULL HINGE';
     if (near.type === 'seed') return '[E] TAKE SEED';
     if (near.type === 'glider') return '[V] BOARD GLIDER';
     return '';
-  })();
+  })());
 
   if (promptText) {
     const pw = Math.max(216, promptText.length * 14 + 44);
