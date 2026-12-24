@@ -117,8 +117,8 @@ export function worldData(seed = 1) {
       mb.center[2] - ma.center[2],
     ]);
     const perp = [-dir[2], 0, dir[0]];
-    const startLocal = [dir[0] * (ma.radius + 1.8), 0, dir[2] * (ma.radius + 1.8)];
-    const endLocal = [-dir[0] * (mb.radius + 1.8), 0, -dir[2] * (mb.radius + 1.8)];
+    const startLocal = [dir[0] * (ma.radius * 0.88), 0, dir[2] * (ma.radius * 0.88)];
+    const endLocal = [-dir[0] * (mb.radius * 0.88), 0, -dir[2] * (mb.radius * 0.88)];
     const startWorld = [ma.center[0] + startLocal[0], ma.center[1], ma.center[2] + startLocal[2]];
     const endWorld = [mb.center[0] + endLocal[0], mb.center[1], mb.center[2] + endLocal[2]];
     const span = Math.hypot(endWorld[0] - startWorld[0], endWorld[2] - startWorld[2]);
@@ -144,7 +144,7 @@ export function worldData(seed = 1) {
         bridgeIndex: b,
         slot: s,
         t,
-        length: Math.max(0.85, (span / 32) * 0.90),
+        length: Math.max(0.95, (span / 32) * 1.04),
         width: PHYSICS.slabWidth + (s % 4 === 0 ? 0.55 : 0),
       });
     }

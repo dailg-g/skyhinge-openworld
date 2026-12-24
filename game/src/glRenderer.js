@@ -5,8 +5,9 @@
 // 4. Soft grounded contact shadows + mid-flip golden hinge arcs + glider ribbons + dawn atlas routes
 
 import { PALETTE, SKY_MOODS } from './config.js';
-import { computeSlabTransform, isMesaFlipping, mesaLocalToWorld, mesaModelMatrix } from './hingeFold.js';
+import { computeBridgeAnchors, computeSlabTransform, isMesaFlipping, mesaLocalToWorld, mesaModelMatrix } from './hingeFold.js';
 import {
+  buildAbutmentMesh,
   buildBirdMesh,
   buildCloudPuffMesh,
   buildGateMesh,
@@ -427,6 +428,7 @@ export function createGLRenderer(canvas, world) {
       millRotor: uploadMesh(gl, buildMillRotorMesh()),
       orreryRings: uploadMesh(gl, buildOrreryRingsMesh()),
       slab: uploadMesh(gl, buildSlabMesh()),
+      abutment: uploadMesh(gl, buildAbutmentMesh()),
       hingeOff: uploadMesh(gl, buildHingeMesh(false)),
       hingeLit: uploadMesh(gl, buildHingeMesh(true)),
       seed: uploadMesh(gl, buildSeedMesh()),
@@ -446,12 +448,16 @@ export function createGLRenderer(canvas, world) {
   function render(state) {
     const w = canvas.width;
     const h = canvas.height;
+    // Dedicated magazine masthead band on frozen cover shot so zero 3D geometry touches header text!
+    const mastheadH = state.shotId === 'hinge' ? 86 : 0;
+    const viewH = Math.max(1, h - mastheadH);
     gl.viewport(0, 0, w, h);
-    gl.clearColor(0.9, 0.88, 0.8, 1);
+    gl.clearColor(0.969, 0.937, 0.878, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.viewport(0, 0, w, viewH);
 
     const mood = SKY_MOODS[state.mood] || SKY_MOODS.MORNING;
-    const aspect = w / Math.max(1, h);
+    const aspect = w / viewH;
     const fov = state.camera.fov || (52 * Math.PI) / 180;
     const eye = state.camera.pos;
     const target = state.camera.target;
@@ -544,8 +550,12 @@ export function createGLRenderer(canvas, world) {
     }
 
     // 256 terraces + soft grounded AO contact shadows for every prop & stone pillar!
-    const terraceShadowRad = { house: 1.85, arch: 1.95, banner: 0.85, pine: 1.55, obelisk: 1.05, crystal: 1.45, shroom: 1.25 };
+    const terraceShadowRad = { house: 1.85, arch: 1.95, banner: 0.85, pine: 1.55, obelisk: 1.56, crystal: 1.45, shroom: 1.25 };
+    const isDusk = state.mood === 'DUSK';
     for (const tr of state.world.terraces) {
+      // On frozen hero/belly postcards, clear only single foreground props overlapping hero/deck
+      if (state.shotId === 'hinge' && (tr.id === 'terrace-5-5' || tr.id === 'terrace-5-17')) continue;
+      if (state.shotId === 'belly' && tr.id === 'terrace-5-24') continue;
       const mMat = mesaMats[tr.mesaIndex];
       const roll = tr.side === 'belly' ? Math.PI : 0;
       const local = mat4TRS(tr.localPos, tr.yaw, 0, roll, tr.scale, tr.scale, tr.scale);
@@ -558,8 +568,19 @@ export function createGLRenderer(canvas, world) {
       });
       const shOff = tr.side === 'belly' ? -0.10 : 0.10;
       const sr = (terraceShadowRad[tr.kind] || 1.2) * tr.scale;
+      const baseAlpha = tr.kind === 'banner' ? 0.24 : (tr.kind === 'obelisk' ? 0.44 : 0.36);
       const shLocal = mat4TRS([tr.localPos[0], tr.localPos[1] + shOff, tr.localPos[2]], tr.yaw, 0, roll, sr, 1, sr * (tr.kind === 'arch' ? 0.68 : 0.92));
-      shadowList.push({ mat: mat4Mul(mMat, shLocal), alpha: tr.kind === 'banner' ? 0.24 : 0.36 });
+      shadowList.push({ mat: mat4Mul(mMat, shLocal), alpha: Math.min(0.66, isDusk ? baseAlpha * 1.42 : baseAlpha) });
+    }
+
+    // 12 solid stone-masonry bridgehead piers anchoring every bridge strictly into its mesa edges
+    for (let b = 0; b < state.world.bridges.length; b++) {
+      const anc = computeBridgeAnchors(state.world, state.mesaState, b);
+      // Push piers slightly outward along bridge so deck sits seamlessly atop plinth inside mesa rim
+      const sPos = [anc.start[0] + anc.br.dir[0] * 1.85, anc.start[1] + 0.08, anc.start[2] + anc.br.dir[2] * 1.85];
+      const ePos = [anc.end[0] - anc.br.dir[0] * 1.85, anc.end[1] + 0.08, anc.end[2] - anc.br.dir[2] * 1.85];
+      drawList.push({ mesh: meshes.abutment, mat: mat4TRS(sPos, anc.br.yaw, 0, 0, 1, 1, 1), tint: [1, 1, 1], outline: true, outScale: 0.50 });
+      drawList.push({ mesh: meshes.abutment, mat: mat4TRS(ePos, anc.br.yaw + Math.PI, 0, 0, 1, 1, 1), tint: [1, 1, 1], outline: true, outScale: 0.50 });
     }
 
     // 192 flip-slabs (softened outline prevents aliasing moire on distant bridges!)
@@ -574,9 +595,14 @@ export function createGLRenderer(canvas, world) {
       });
     }
 
-    // 48 ring-gates (subtly scaled down in panoramic atlas overview for crisp legibility)
+    // 48 ring-gates (subtly scaled down in panoramic atlas overview for crisp legibility;
+    // on frozen hero/belly postcards, skip only lens-crowding foreground/HUD-overlapping rings)
     const gateScale = state.showAtlasRoutes ? 0.78 : 1.0;
+    const hideHingeGates = new Set(['gate-thermal-2', 'gate-thermal-3', 'gate-thermal-10', 'gate-route-2-1']);
+    const hideBellyGates = new Set(['gate-thermal-5', 'gate-route-5-0', 'gate-route-2-3']);
     for (const gt of state.world.gates) {
+      if (state.shotId === 'hinge' && (gt.bridgeIndex === 5 || hideHingeGates.has(gt.id))) continue;
+      if (state.shotId === 'belly' && (gt.bridgeIndex === 4 || hideBellyGates.has(gt.id))) continue;
       const passed = state.gatesPassed.has(gt.id);
       const isThermal = gt.group === 'thermal';
       const spin = passed ? 0.35 : 0;
@@ -648,8 +674,8 @@ export function createGLRenderer(canvas, world) {
       });
       const sc = Math.max(0.45, 1.0 - p.groundedClearance * 0.08);
       shadowList.push({
-        mat: mat4TRS([p.pos[0], p.pos[1] - p.groundedClearance + 0.08, p.pos[2]], 0, 0, 0, 1.75 * sc, 1, 1.75 * sc),
-        alpha: 0.48 * sc,
+        mat: mat4TRS([p.pos[0], p.pos[1] - p.groundedClearance + 0.08, p.pos[2]], 0, 0, 0, (isDusk ? 1.98 : 1.75) * sc, 1, (isDusk ? 1.98 : 1.75) * sc),
+        alpha: (isDusk ? 0.58 : 0.48) * sc,
       });
     } else {
       // Compact seated pilot torso on glider
@@ -772,10 +798,12 @@ export function createGLRenderer(canvas, world) {
         const t1 = state.trails[i + 1];
         const u0 = i / (state.trails.length - 1);
         const u1 = (i + 1) / (state.trails.length - 1);
-        const a0 = u0 * 0.82 * Math.max(0, 1 - t0.age / 1.8);
-        const a1 = u1 * 0.82 * Math.max(0, 1 - t1.age / 1.8);
-        const hw0 = 0.03 + u0 * 0.11;
-        const hw1 = 0.03 + u1 * 0.11;
+        const tipFade0 = u0 > 0.86 ? (1 - (u0 - 0.86) / 0.14) * 0.82 + 0.18 : 1.0;
+        const tipFade1 = u1 > 0.86 ? (1 - (u1 - 0.86) / 0.14) * 0.82 + 0.18 : 1.0;
+        const a0 = Math.pow(u0, 0.72) * 0.78 * tipFade0 * Math.max(0, 1 - t0.age / 1.8);
+        const a1 = Math.pow(u1, 0.72) * 0.78 * tipFade1 * Math.max(0, 1 - t1.age / 1.8);
+        const hw0 = 0.04 + u0 * 0.095;
+        const hw1 = 0.04 + u1 * 0.095;
         const cl0 = [1.0, 0.84, 0.24, a0];
         const cl1 = [1.0, 0.92, 0.52, a1];
         // Vertical sheet + horizontal sheet on both left and right wingtips

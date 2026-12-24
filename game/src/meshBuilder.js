@@ -378,19 +378,20 @@ function buildHeroBellyLandmark(b, kind, y) {
       b.cone([Math.cos(a) * 5.8, Math.sin(a) * 5.8], y - 0.2, y - 7.8, 1.1, 4, PALETTE.crystalViolet, 0.62);
     }
   } else {
-    // Quartz Spire belly: towering crystal shrine sanctuary with wide floating brass halo (zero clipping!)
+    // Quartz Spire belly: towering crystal shrine sanctuary with sunken wide brass halo (zero clipping!)
     b.cone([0, 0], y - 0.8, y - 16.4, 3.0, 6, PALETTE.crystal, 0.82);
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
       b.cone([Math.cos(a) * 4.05, Math.sin(a) * 4.05], y - 0.4, y - (8.8 + (i % 2) * 3.0), 1.32, 5, i % 2 === 0 ? PALETTE.crystalViolet : PALETTE.crystal, 0.72);
     }
-    b.torus(0, y - 6.6, 0, 7.45, 0.34, 22, 5, PALETTE.brass, 0.36);
+    b.torus(0, y - 2.25, 0, 9.25, 0.20, 28, 6, PALETTE.brass, 0.42, 0, 'xz');
+    b.torus(0, y - 2.25, 0, 9.25, 0.08, 28, 4, PALETTE.mustard, 0.82, 0, 'xz');
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + 0.35;
-      b.octa(Math.cos(a) * 7.85, y - 6.6, Math.sin(a) * 7.85, 0.45, 0.45, 0.45, PALETTE.mustard, 0.72, 1);
+      b.octa(Math.cos(a) * 9.58, y - 2.25, Math.sin(a) * 9.58, 0.32, 0.32, 0.32, PALETTE.mustard, 0.82, 0);
     }
-    // Stepped glowing altar pad around shrine
-    b.prism([0, 0], y - 1.2, y - 0.1, 8.8, 9.6, 8, PALETTE.indigoRock, 0.22);
+    // Stepped glowing altar pad around shrine (tucked cleanly inside outer ring)
+    b.prism([0, 0], y - 1.2, y - 0.1, 7.6, 8.2, 8, PALETTE.indigoRock, 0.22);
   }
 }
 
@@ -422,9 +423,23 @@ export function buildOrreryRingsMesh() {
 export function buildSlabMesh() {
   const b = new MeshBuilder();
   b.box(0, 0, 0, 1.0, 1.0, 1.0, shade(PALETTE.sandstone, 0.88));
-  b.box(0, 0.50, 0, 0.86, 0.14, 0.84, shade(PALETTE.ivory, 0.86), 0, 0);
+  b.box(0, 0.50, 0, 0.86, 0.14, 0.88, shade(PALETTE.ivory, 0.86), 0, 0);
   b.box(-0.50, 0.08, 0, 0.10, 0.90, 0.55, PALETTE.brass, 0.08);
   b.box(0.50, 0.08, 0, 0.10, 0.90, 0.55, PALETTE.brass, 0.08);
+  return b.build();
+}
+
+// Solid stone-masonry bridgehead pier clasping each bridge end into its mesa rim (zero gap!)
+export function buildAbutmentMesh() {
+  const b = new MeshBuilder();
+  // Embedded stone plinth cradling bridge deck & dipping cleanly into mesa thickness
+  b.box(0, -1.05, 0, 6.2, 2.75, 4.4, shade(PALETTE.sandDeep, 0.92));
+  b.box(0, 0.24, 0, 5.8, 0.42, 4.2, shade(PALETTE.sandstone, 0.96), 0, 0);
+  // Twin stone parapet bollards flanking bridge threshold + brass caps
+  for (const sgn of [-1, 1]) {
+    b.box(sgn * 2.55, 0.95, 0.25, 0.95, 1.65, 2.2, PALETTE.sandstone);
+    b.box(sgn * 2.55, 1.86, 0.25, 1.12, 0.26, 2.38, PALETTE.brass, 0.10);
+  }
   return b.build();
 }
 

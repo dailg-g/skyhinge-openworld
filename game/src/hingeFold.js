@@ -93,45 +93,49 @@ export function triggerMesaFlip(state, mesaIndex, targetFlip = null) {
 // While a mesa turns, its bridge end glides smoothly toward the mesa's projected
 // equatorial hinge silhouette so the span arcs cleanly instead of floating detached.
 function anchorRadiusForFlip(mesa, dir, flipValue) {
-  const restR = mesa.radius + 1.8;
+  const restR = mesa.radius * 0.84;
   const angle = mesaFlipAngle(flipValue);
   const cosA = Math.abs(Math.cos(angle));
   const axisDot = Math.abs(dir[0] * mesa.axis[0] + dir[2] * mesa.axis[2]);
   const projFactor = Math.sqrt(Math.min(1, axisDot * axisDot + (1 - axisDot * axisDot) * cosA * cosA));
-  return Math.max(mesa.thickness * 0.85, restR * projFactor);
+  return Math.max(mesa.thickness * 0.44, restR * projFactor - Math.sin(angle) * 0.9);
 }
 
-export function computeSlabTransform(world, mesaState, slab) {
-  const br = world.bridges[slab.bridgeIndex];
+export function computeBridgeAnchors(world, mesaState, bridgeIndex) {
+  const br = world.bridges[bridgeIndex];
   const ma = world.mesas[br.fromMesa];
   const mb = world.mesas[br.toMesa];
   const fa = mesaState[br.fromMesa].flip;
   const fb = mesaState[br.toMesa].flip;
-
   const aTilt = Math.sin(fa * Math.PI);
   const bTilt = Math.sin(fb * Math.PI);
   const ra = anchorRadiusForFlip(ma, br.dir, fa);
   const rb = anchorRadiusForFlip(mb, br.dir, fb);
   const start = [
     ma.center[0] + br.dir[0] * ra,
-    ma.center[1] + ma.topY * 0.96 * (1 - aTilt * 0.85),
+    ma.center[1] + (ma.topY - PHYSICS.slabThick * 0.36) * (1 - aTilt * 0.88),
     ma.center[2] + br.dir[2] * ra,
   ];
   const end = [
     mb.center[0] - br.dir[0] * rb,
-    mb.center[1] + mb.topY * 0.96 * (1 - bTilt * 0.85),
+    mb.center[1] + (mb.topY - PHYSICS.slabThick * 0.36) * (1 - bTilt * 0.88),
     mb.center[2] - br.dir[2] * rb,
   ];
+  return { br, ma, mb, fa, fb, aTilt, bTilt, start, end };
+}
+
+export function computeSlabTransform(world, mesaState, slab) {
+  const { br, aTilt, bTilt, start, end } = computeBridgeAnchors(world, mesaState, slab.bridgeIndex);
   const t = slab.t;
-  const arch = Math.sin(t * Math.PI) * 1.45;
-  const wave = (aTilt * (1 - t) + bTilt * t) * Math.sin(t * Math.PI * 2.0) * 0.55;
+  const arch = Math.sin(t * Math.PI) * 1.55;
+  const wave = (aTilt * (1 - t) + bTilt * t) * Math.sin(t * Math.PI * 2.0) * 0.50;
   const pos = [
     lerp(start[0], end[0], t),
     lerp(start[1], end[1], t) + arch + wave,
     lerp(start[2], end[2], t),
   ];
   const spanNow = Math.hypot(end[0] - start[0], end[2] - start[2]);
-  const spanScale = clamp(spanNow / (br.span || 1), 0.72, 1.45);
+  const spanScale = clamp(spanNow / (br.span || 1), 0.72, 1.55);
   const flipRoll = (aTilt * (1 - t) - bTilt * t) * Math.sin(t * Math.PI) * 0.16;
   const pitch = Math.atan2(end[1] - start[1], Math.max(1, spanNow)) * 0.72;
   return {

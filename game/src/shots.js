@@ -36,28 +36,27 @@ export function applyShotPreset(state, shotId) {
     state.seedsFound.add('seed-5-top-1');
     state.mesasVisited = new Set([0, 1, 5]);
 
-    // Place traveler & glider heroically on the open south-east terrace of Quartz Spire (Mesa 5),
-    // unobstructed rule-of-thirds view across Bridge 5 straight at mid-flip Ochre Citadel!
+    // Heroic rule-of-thirds diagonal: folded origami glider on open M5 deck (lower-left) ->
+    // traveler standing boldly on Bridge 5 stones (mid-left) -> mid-flip Ochre Citadel (center-right)!
     const m0 = state.world.mesas[0];
     const m5 = state.world.mesas[5];
     const ry = m5.center[1] + m5.topY;
-    state.player.pos = [m5.center[0] + 14.2, ry, m5.center[2] + 7.4];
+    const sl4 = computeSlabTransform(state.world, state.mesaState, state.world.slabs[5 * 32 + 4]);
+    state.player.pos = [sl4.pos[0], sl4.pos[1] + sl4.sy * 0.5, sl4.pos[2]];
     state.player.yaw = Math.atan2(m0.center[0] - state.player.pos[0], m0.center[2] - state.player.pos[2]);
     state.player.grounded = true;
     state.player.groundedClearance = 0;
 
-    // Park glider clearly on the open terracotta deck beside the traveler (5.1m separation, fully inside frame!)
-    state.glider.pos = [m5.center[0] + 10.2, ry + 0.34, m5.center[2] + 10.4];
-    state.glider.yaw = state.player.yaw - 0.14;
-    state.glider.bank = -0.05;
-    state.glider.pitch = 0.08;
+    state.glider.pos = [m5.center[0] + 10.2, ry + 0.34, m5.center[2] + 10.5];
+    state.glider.yaw = state.player.yaw - 0.16;
+    state.glider.bank = -0.04;
+    state.glider.pitch = 0.05;
     state.glider.thermal = 0.82;
 
-    // Slightly wider elevated rule-of-thirds vantage: full traveler + glider in lower-left deck,
-    // full rotating Ochre Citadel centered-right, Aqueduct & Observatory behind!
-    state.camera.pos = [m5.center[0] - 4.0, ry + 11.2, m5.center[2] + 16.4];
-    state.camera.target = [-2.5, 6.2, 56.0];
-    state.camera.fov = (56 * Math.PI) / 180;
+    // Elevated wide vantage below the ivory masthead: full glider + traveler + anchored bridge + Citadel!
+    state.camera.pos = [m5.center[0] - 3.0, ry + 13.2, m5.center[2] + 28.5];
+    state.camera.target = [-10.0, 4.5, 50.0];
+    state.camera.fov = (58 * Math.PI) / 180;
     state.forcedPrompt = '[E] PULL HINGE';
     state.displaySpeed = 0;
     return;
@@ -79,7 +78,7 @@ export function applyShotPreset(state, shotId) {
     state.gatesPassed = new Set(['gate-route-2-0', 'gate-route-2-1', 'gate-route-3-0']);
     state.mesasVisited = new Set([0, 1, 2, 3, 4]);
 
-    const gYaw = 2.02;
+    const gYaw = 2.08;
     const dirX = Math.sin(gYaw);
     const dirZ = Math.cos(gYaw);
     const rightX = Math.cos(gYaw);
@@ -112,14 +111,16 @@ export function applyShotPreset(state, shotId) {
     };
     const tipL = xform(-3.8, 0.82, -1.2);
     const tipR = xform(3.8, 0.82, -1.2);
-    for (let i = 24; i >= 0; i--) {
-      const d = i * 0.92;
-      const sway = Math.sin(i * 0.22) * 0.22 + (i * i) * 0.004;
-      const drop = i * 0.05;
+    for (let i = 26; i >= 0; i--) {
+      const u = i / 26;
+      const d = i * 0.88;
+      // Smooth tangent departure straight out of each wingtip (zero sharp elbow kink!)
+      const sway = u * u * 0.95 + Math.sin(u * Math.PI * 1.35) * u * 0.42;
+      const drop = -u * 0.55 - u * u * 0.45;
       state.trails.push({
         l: [tipL[0] - dirX * d + rightX * sway, tipL[1] + drop, tipL[2] - dirZ * d + rightZ * sway],
         r: [tipR[0] - dirX * d + rightX * sway, tipR[1] + drop, tipR[2] - dirZ * d + rightZ * sway],
-        age: i * 0.030,
+        age: i * 0.028,
       });
     }
 
@@ -159,9 +160,9 @@ export function applyShotPreset(state, shotId) {
     const hg = state.world.hinges.find((h) => h.id === 'hinge-5-belly');
     const hgW = mesaLocalToWorld(m5, 1.0, hg.localPos);
 
-    // Position hero clearly on open blue stone left of the arch pillars & separated from both seeds!
+    // Position hero on clear blue stone separated from both the crystal spirelet and right arch pillars!
     const sy = m5.center[1] + Math.abs(m5.bellyY);
-    state.player.pos = [m5.center[0] + 0.8, sy, m5.center[2] + 11.4];
+    state.player.pos = [m5.center[0] + 2.5, sy, m5.center[2] + 10.6];
     state.player.yaw = Math.atan2(hgW[0] - state.player.pos[0], hgW[2] - state.player.pos[2]);
     state.player.grounded = true;
     state.player.groundedClearance = 0;
@@ -173,10 +174,10 @@ export function applyShotPreset(state, shotId) {
     state.glider.pitch = 0.12;
     state.glider.thermal = 0.68;
 
-    // Clean dusk vantage: frames striped sun (free of birds), thermal ring clear of top-left HUD,
-    // glowing jade crystal spire with wide halo ring, grounded props & crisp hero!
-    state.camera.pos = [m5.center[0] + 0.4, sy + 7.8, m5.center[2] + 31.6];
-    state.camera.target = [m5.center[0] - 1.2, sy + 5.2, m5.center[2] - 8.0];
+    // Clean dusk vantage: striped sun clear of top-left HUD, jade spire tip silhouetted cleanly
+    // against peach-coral dusk sky, sunken wide brass halo ring, grounded props & crisp hero!
+    state.camera.pos = [m5.center[0] + 1.8, sy + 7.4, m5.center[2] + 31.8];
+    state.camera.target = [m5.center[0] - 0.8, sy + 5.6, m5.center[2] - 8.0];
     state.camera.fov = (50 * Math.PI) / 180;
     state.forcedPrompt = '[E] PULL HINGE';
     state.displaySpeed = 0;

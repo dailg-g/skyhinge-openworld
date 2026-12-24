@@ -92,7 +92,7 @@ export const SKY_MOODS = Object.freeze({
     cloudTop: [0.995, 0.948, 0.878],
     cloudShadow: [0.875, 0.818, 0.815],
     cloudSide: [0.875, 0.818, 0.815],
-    sunDir: [-0.28, 0.09, -0.955],
+    sunDir: [-0.28, 0.060, -0.955],
     sunColor: [1.00, 0.87, 0.66],
     sunDisc: [1.00, 0.76, 0.34],
     ambientWarm: [0.99, 0.86, 0.72],

@@ -33,32 +33,66 @@ export function renderHUD(canvas, state) {
   const muted = dark ? 'rgba(198, 222, 214, 0.78)' : 'rgba(44, 30, 22, 0.68)';
 
   const pad = 14;
-
-  // 1. Top-center banner (compact crisp banner on cover so 3D island breathes freely)
   const isCover = state.shotId === 'hinge';
-  if (isCover) {
-    const bw = 468;
-    const bh = 54;
-    const bx = (W - bw) * 0.5;
-    const by = 12;
-    rrect(ctx, bx, by, bw, bh, 12);
-    ctx.fillStyle = 'rgba(246, 238, 220, 0.90)';
-    ctx.fill();
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = stroke;
-    ctx.stroke();
+  const mastheadH = isCover ? 86 : 0;
+  const topY = isCover ? mastheadH + 12 : pad;
 
+  // 1. Editorial ivory magazine masthead band on frozen cover shot (zero overlap with 3D viewport!)
+  if (isCover) {
+    ctx.fillStyle = '#F7EFE0';
+    ctx.fillRect(0, 0, W, mastheadH);
+    // Subtle inner warm gold hairline + crisp dark-brown bottom rule
+    ctx.fillStyle = 'rgba(184, 139, 40, 0.55)';
+    ctx.fillRect(28, mastheadH - 6, W - 56, 1.2);
+    ctx.fillStyle = PALETTE.inkHex;
+    ctx.fillRect(0, mastheadH - 2.5, W, 2.5);
+
+    // Small terracotta-and-brass diamond emblem
+    ctx.save();
+    ctx.translate(38, 40);
+    ctx.fillStyle = PALETTE.terracottaHex;
+    ctx.strokeStyle = PALETTE.inkHex;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -13); ctx.lineTo(10, 0); ctx.lineTo(0, 13); ctx.lineTo(-10, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F2B705';
+    ctx.beginPath();
+    ctx.moveTo(0, -5); ctx.lineTo(4.2, 0); ctx.lineTo(0, 5); ctx.lineTo(-4.2, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // All-caps magazine wordmark + counterintuitive one-line tagline
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = '900 40px "Georgia", "Palatino Linotype", serif';
+    ctx.fillStyle = PALETTE.inkHex;
+    ctx.fillText('SKYHINGE', 60, 49);
+
+    ctx.font = '800 11.5px "Segoe UI", sans-serif';
+    ctx.fillStyle = PALETTE.terracottaHex;
+    ctx.fillText('FLIP ANY ISLAND · BELLY BECOMES GROUND', 62, 68);
+
+    // Right-aligned jade-framed count pill
+    const pillText = '6 mesas · 12 hinges · 24 sun-seeds · 48 ring-gates · 192 flip-slabs · 256 terraces';
+    ctx.font = '700 12.5px "Segoe UI", sans-serif';
+    const pw = Math.ceil(ctx.measureText(pillText).width) + 34;
+    const ph = 34;
+    const px = W - pw - 28;
+    const py = 24;
+    rrect(ctx, px, py, pw, ph, 17);
+    ctx.fillStyle = 'rgba(232, 222, 200, 0.72)';
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = PALETTE.jadeHex;
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.jadeHex;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 24px "Segoe UI", sans-serif';
-    ctx.fillStyle = PALETTE.inkHex;
-    ctx.fillText('SKYHINGE', W * 0.5 - 122, by + 23);
-    ctx.font = '800 9.5px "Segoe UI", sans-serif';
-    ctx.fillStyle = PALETTE.terracottaHex;
-    ctx.fillText('FLIP ANY ISLAND · BELLY BECOMES GROUND', W * 0.5 + 88, by + 21);
-    ctx.font = '800 9.5px "Segoe UI", sans-serif';
-    ctx.fillStyle = PALETTE.jadeHex;
-    ctx.fillText('6 MESAS · 12 HINGES · 24 SEEDS · 48 GATES · 192 SLABS · 256 TERRACES', W * 0.5, by + 42);
+    ctx.fillText(pillText, px + pw * 0.5, py + ph * 0.5 + 0.5);
   } else if (!state.showAtlasCard) {
     const bw = 326;
     const bh = 36;
@@ -80,11 +114,11 @@ export function renderHUD(canvas, state) {
     ctx.fillText('6 · 12 · 24 · 48 · 192 · 256', W * 0.5 + 54, by + bh * 0.5 + 1);
   }
 
-  // 2. Top-left instrument counters (hidden on completion / atlas postcard!)
+  // 2. Top-left instrument counters (shifted cleanly under masthead on cover; hidden on atlas postcard!)
   if (!state.showAtlasCard) {
-    const lw = 206;
-    const lh = 118;
-    rrect(ctx, pad, pad, lw, lh, 12);
+    const lw = isCover ? 190 : 206;
+    const lh = isCover ? 104 : 118;
+    rrect(ctx, pad, topY, lw, lh, 12);
     ctx.fillStyle = panelBg;
     ctx.fill();
     ctx.lineWidth = 2;
@@ -98,28 +132,28 @@ export function renderHUD(canvas, state) {
       ['MODE', state.mode === 'GLIDER' ? 'GLIDER [V]' : 'FOOT [V]', dark ? '#5FE3C2' : PALETTE.cobaltHex],
     ];
     rows.forEach(([label, val, accent], i) => {
-      const ry = pad + 21 + i * 25.5;
-      ctx.font = '800 10.5px "Segoe UI", sans-serif';
+      const ry = topY + (isCover ? 18 : 21) + i * (isCover ? 22.8 : 25.5);
+      ctx.font = isCover ? '800 9.8px "Segoe UI", sans-serif' : '800 10.5px "Segoe UI", sans-serif';
       ctx.fillStyle = muted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, pad + 12, ry);
-      ctx.font = '900 18.5px "Segoe UI", sans-serif';
+      ctx.font = isCover ? '900 16.5px "Segoe UI", sans-serif' : '900 18.5px "Segoe UI", sans-serif';
       ctx.fillStyle = i === 3 ? accent : ink;
       ctx.textAlign = 'right';
       ctx.fillText(val, pad + lw - 12, ry);
       if (i < 3) {
         ctx.fillStyle = accent;
-        ctx.fillRect(pad + 12, ry + 10.5, lw - 24, 2);
+        ctx.fillRect(pad + 12, ry + (isCover ? 9.5 : 10.5), lw - 24, 2);
       }
     });
   }
 
   // 3. Top-right WORLD MAP + spacious 2-row legend
-  const mapW = 228;
-  const mapH = 184;
+  const mapW = isCover ? 206 : 228;
+  const mapH = isCover ? 166 : 184;
   if (!state.showAtlasCard) {
-    drawWorldMap(ctx, state, { x: W - mapW - pad, y: pad, w: mapW, h: mapH }, dark, false);
+    drawWorldMap(ctx, state, { x: W - mapW - pad, y: topY, w: mapW, h: mapH }, dark, false);
   }
 
   // 4. Right-side vertical postcard summary card on completion / atlas shot
