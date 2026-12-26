@@ -1,14 +1,14 @@
-// Canvas 2D poster HUD, flip inclinometer, airspeed gauge, context prompt & atlas completion card.
+// CORNERFOLD obsidian-brass flight-instrument HUD, dual-hemisphere flip compass,
+// 18-mesa radar, cover masthead & atlas dossier with embedded cross-section diagram.
 
-import { PALETTE, PHYSICS, SKY_MOODS } from './config.js';
+import { PHYSICS } from './config.js';
 import { isMesaFlipping, mesaUpSide } from './hingeFold.js';
 import { drawWorldMap } from './mapRenderer.js';
 import { findNearestInteract, nearestMesaIndex } from './physics.js';
 
-function rrect(ctx, x, y, w, h, r) {
+function rr(ctx, x, y, w, h, r) {
   ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y);
   ctx.quadraticCurveTo(x + w, y, x + w, y + r);
   ctx.lineTo(x + w, y + h - r);
   ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
@@ -19,328 +19,255 @@ function rrect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function drawPanel(ctx, x, y, w, h, r = 12) {
+  rr(ctx, x, y, w, h, r);
+  ctx.fillStyle = 'rgba(11, 18, 32, 0.88)';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(235, 184, 72, 0.76)';
+  ctx.stroke();
+}
+
+function drawCrossSectionDiagram(ctx, x, y, w, h) {
+  rr(ctx, x, y, w, h, 10);
+  ctx.fillStyle = 'rgba(18, 30, 52, 0.92)';
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(92, 235, 200, 0.38)';
+  ctx.stroke();
+
+  const cy = y + h * 0.50;
+  // Left miniature island (SUNLIT TOP)
+  const lx = x + 62;
+  ctx.fillStyle = '#E05B38';
+  ctx.fillRect(lx - 26, cy - 8, 52, 8);
+  ctx.fillStyle = '#2A4E82';
+  ctx.fillRect(lx - 24, cy, 48, 8);
+  ctx.fillStyle = '#F4B924';
+  ctx.fillRect(lx - 30, cy - 1.5, 60, 3);
+  ctx.beginPath(); ctx.moveTo(lx - 10, cy - 8); ctx.lineTo(lx, cy - 22); ctx.lineTo(lx + 10, cy - 8); ctx.closePath();
+  ctx.fillStyle = '#F4E9D2'; ctx.fill();
+  // Right miniature island (JADE BELLY UP)
+  const rx = x + w - 62;
+  ctx.fillStyle = '#25B8A0';
+  ctx.fillRect(rx - 26, cy - 8, 52, 8);
+  ctx.fillStyle = '#9E3E28';
+  ctx.fillRect(rx - 24, cy, 48, 8);
+  ctx.fillStyle = '#F4B924';
+  ctx.fillRect(rx - 30, cy - 1.5, 60, 3);
+  ctx.beginPath(); ctx.moveTo(rx - 8, cy - 8); ctx.lineTo(rx, cy - 23); ctx.lineTo(rx + 8, cy - 8); ctx.closePath();
+  ctx.fillStyle = '#5CEBC8'; ctx.fill();
+
+  // Center 180° label + arrows
+  ctx.font = '900 16px "Segoe UI", sans-serif';
+  ctx.fillStyle = '#F4B924';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('⇄ 180° ⇄', x + w * 0.5, cy - 2);
+  ctx.font = '800 9.5px "Segoe UI", sans-serif';
+  ctx.fillStyle = '#FFD4BE';
+  ctx.fillText('SUNLIT TOP', lx, y + h - 12);
+  ctx.fillStyle = '#5CEBC8';
+  ctx.fillText('JADE BELLY UP', rx, y + h - 12);
+}
+
 export function renderHUD(canvas, state) {
   const ctx = canvas.getContext('2d');
-  const W = canvas.width;
-  const H = canvas.height;
+  const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
 
-  const mood = SKY_MOODS[state.mood] || SKY_MOODS.MORNING;
-  const dark = mood.darkHud;
-  const panelBg = dark ? 'rgba(18, 29, 49, 0.86)' : 'rgba(246, 238, 220, 0.86)';
-  const ink = dark ? '#F6E8CC' : PALETTE.inkHex;
-  const stroke = dark ? 'rgba(242, 183, 5, 0.50)' : PALETTE.inkHex;
-  const muted = dark ? 'rgba(198, 222, 214, 0.78)' : 'rgba(44, 30, 22, 0.68)';
-
+  const c = state.world.counts;
+  const statsLine = `${c.mesas} MESAS · ${c.hinges} HINGES · ${c.seeds} SEEDS · ${c.gates} GATES · ${c.slabs} SLABS · ${c.ruins.toLocaleString()} RUINS`;
   const pad = 14;
   const isCover = state.shotId === 'hinge';
-  const mastheadH = isCover ? 86 : 0;
-  const topY = isCover ? mastheadH + 12 : pad;
+  const topY = isCover ? 82 : 58;
 
-  // 1. Editorial ivory magazine masthead band on frozen cover shot (zero overlap with 3D viewport!)
+  // 1. Floating 66px cover masthead OR full-unit top-center pill for shots 2/3 & live play
   if (isCover) {
-    ctx.fillStyle = '#F7EFE0';
-    ctx.fillRect(0, 0, W, mastheadH);
-    // Subtle inner warm gold hairline + crisp dark-brown bottom rule
-    ctx.fillStyle = 'rgba(184, 139, 40, 0.55)';
-    ctx.fillRect(28, mastheadH - 6, W - 56, 1.2);
-    ctx.fillStyle = PALETTE.inkHex;
-    ctx.fillRect(0, mastheadH - 2.5, W, 2.5);
-
-    // Small terracotta-and-brass diamond emblem
+    drawPanel(ctx, pad, 10, W - pad * 2, 66, 14);
     ctx.save();
-    ctx.translate(38, 40);
-    ctx.fillStyle = PALETTE.terracottaHex;
-    ctx.strokeStyle = PALETTE.inkHex;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(0, -13); ctx.lineTo(10, 0); ctx.lineTo(0, 13); ctx.lineTo(-10, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#F2B705';
-    ctx.beginPath();
-    ctx.moveTo(0, -5); ctx.lineTo(4.2, 0); ctx.lineTo(0, 5); ctx.lineTo(-4.2, 0);
-    ctx.closePath();
-    ctx.fill();
+    ctx.translate(42, 43);
+    ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(14, 0); ctx.lineTo(0, 0); ctx.lineTo(-14, 0); ctx.closePath();
+    ctx.fillStyle = '#E05B38'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 16); ctx.lineTo(14, 0); ctx.lineTo(-14, 0); ctx.closePath();
+    ctx.fillStyle = '#25B8A0'; ctx.fill();
+    ctx.strokeStyle = '#F4B924'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(14, 0); ctx.lineTo(0, 16); ctx.lineTo(-14, 0); ctx.closePath(); ctx.stroke();
     ctx.restore();
 
-    // All-caps magazine wordmark + counterintuitive one-line tagline
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = '900 40px "Georgia", "Palatino Linotype", serif';
-    ctx.fillStyle = PALETTE.inkHex;
-    ctx.fillText('SKYHINGE', 60, 49);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.font = '900 36px "Segoe UI", sans-serif';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('SKYHINGE', 66, 46);
+    ctx.font = '800 10px "Segoe UI", sans-serif';
+    ctx.fillStyle = '#F4B924';
+    ctx.fillText('FLIP ANY ISLAND 180° — SHADOWED UNDERWORLD BECOMES SUNLIT GROUND · BRIDGES TWIST LIVE', 67, 63);
 
     ctx.font = '800 11.5px "Segoe UI", sans-serif';
-    ctx.fillStyle = PALETTE.terracottaHex;
-    ctx.fillText('FLIP ANY ISLAND · BELLY BECOMES GROUND', 62, 68);
-
-    // Right-aligned jade-framed count pill
-    const pillText = '6 mesas · 12 hinges · 24 sun-seeds · 48 ring-gates · 192 flip-slabs · 256 terraces';
-    ctx.font = '700 12.5px "Segoe UI", sans-serif';
-    const pw = Math.ceil(ctx.measureText(pillText).width) + 34;
-    const ph = 34;
-    const px = W - pw - 28;
-    const py = 24;
-    rrect(ctx, px, py, pw, ph, 17);
-    ctx.fillStyle = 'rgba(232, 222, 200, 0.72)';
-    ctx.fill();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = PALETTE.jadeHex;
-    ctx.stroke();
-    ctx.fillStyle = PALETTE.jadeHex;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(pillText, px + pw * 0.5, py + ph * 0.5 + 0.5);
+    const pw = Math.ceil(ctx.measureText(statsLine).width) + 28;
+    const px = W - pad - 14 - pw, py = 27;
+    rr(ctx, px, py, pw, 32, 16);
+    ctx.fillStyle = 'rgba(18, 42, 52, 0.90)'; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#5CEBC8'; ctx.stroke();
+    ctx.fillStyle = '#5CEBC8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(statsLine, px + pw * 0.5, py + 16.5);
   } else if (!state.showAtlasCard) {
-    const bw = 326;
-    const bh = 36;
-    const bx = (W - bw) * 0.5;
-    const by = 12;
-    rrect(ctx, bx, by, bw, bh, 18);
-    ctx.fillStyle = panelBg;
-    ctx.fill();
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = stroke;
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '900 17px "Segoe UI", sans-serif';
-    ctx.fillStyle = ink;
-    ctx.fillText('SKYHINGE', W * 0.5 - 64, by + bh * 0.5 + 1);
-    ctx.font = '700 10.5px "Segoe UI", sans-serif';
-    ctx.fillStyle = dark ? '#5FE3C2' : PALETTE.jadeHex;
-    ctx.fillText('6 · 12 · 24 · 48 · 192 · 256', W * 0.5 + 54, by + bh * 0.5 + 1);
+    const pillText = `SKYHINGE  |  ${statsLine}`;
+    ctx.font = '800 11.5px "Segoe UI", sans-serif';
+    const pw = Math.ceil(ctx.measureText(pillText).width) + 34;
+    drawPanel(ctx, (W - pw) * 0.5, 11, pw, 34, 17);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('SKYHINGE', (W - pw) * 0.5 + 48, 28.5);
+    ctx.fillStyle = '#5CEBC8';
+    ctx.fillText(`|  ${statsLine}`, (W - pw) * 0.5 + pw * 0.5 + 32, 28.5);
   }
 
-  // 2. Top-left instrument counters (shifted cleanly under masthead on cover; hidden on atlas postcard!)
+  // 2. Top-left counters with dark-trough proportional progress bars
   if (!state.showAtlasCard) {
-    const lw = isCover ? 190 : 206;
-    const lh = isCover ? 104 : 118;
-    rrect(ctx, pad, topY, lw, lh, 12);
-    ctx.fillStyle = panelBg;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = stroke;
-    ctx.stroke();
-
-    const rows = [
-      ['HINGES', `${state.hingesLit.size}/12`, '#F2B705'],
-      ['SEEDS', `${state.seedsFound.size}/24`, PALETTE.terracottaHex],
-      ['MESAS', `${state.mesasVisited.size}/6`, dark ? '#5FE3C2' : PALETTE.jadeHex],
-      ['MODE', state.mode === 'GLIDER' ? 'GLIDER [V]' : 'FOOT [V]', dark ? '#5FE3C2' : PALETTE.cobaltHex],
+    const lw = 216, lh = 132;
+    drawPanel(ctx, pad, topY, lw, lh, 12);
+    const items = [
+      ['HINGES', `${state.hingesLit.size}/${c.hinges}`, state.hingesLit.size / c.hinges, '#F4B924'],
+      ['SEEDS', `${state.seedsFound.size}/${c.seeds}`, state.seedsFound.size / c.seeds, '#E05B38'],
+      ['MESAS', `${state.mesasVisited.size}/${c.mesas}`, state.mesasVisited.size / c.mesas, '#5CEBC8'],
+      ['MODE', state.mode === 'GLIDER' ? 'GLIDER [V]' : 'FOOT [V]', null, state.mode === 'GLIDER' ? '#5CEBC8' : '#F4B924'],
     ];
-    rows.forEach(([label, val, accent], i) => {
-      const ry = topY + (isCover ? 18 : 21) + i * (isCover ? 22.8 : 25.5);
-      ctx.font = isCover ? '800 9.8px "Segoe UI", sans-serif' : '800 10.5px "Segoe UI", sans-serif';
-      ctx.fillStyle = muted;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, pad + 12, ry);
-      ctx.font = isCover ? '900 16.5px "Segoe UI", sans-serif' : '900 18.5px "Segoe UI", sans-serif';
-      ctx.fillStyle = i === 3 ? accent : ink;
-      ctx.textAlign = 'right';
-      ctx.fillText(val, pad + lw - 12, ry);
-      if (i < 3) {
-        ctx.fillStyle = accent;
-        ctx.fillRect(pad + 12, ry + (isCover ? 9.5 : 10.5), lw - 24, 2);
+    items.forEach(([label, val, ratio, col], i) => {
+      const ry = topY + 20 + i * 29;
+      ctx.font = '800 10.5px "Segoe UI", sans-serif';
+      ctx.fillStyle = '#A8B8CE'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, pad + 14, ry);
+      ctx.font = i === 3 ? '900 17px "Segoe UI", sans-serif' : '900 22px "Segoe UI", sans-serif';
+      ctx.fillStyle = i === 3 ? col : '#FFFFFF'; ctx.textAlign = 'right';
+      ctx.fillText(val, pad + lw - 14, ry);
+      if (ratio !== null) {
+        const bx = pad + 14, by = ry + 11.5, bw = lw - 28;
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fillRect(bx, by, bw, 4);
+        ctx.fillStyle = col;
+        ctx.fillRect(bx, by, Math.max(4, bw * Math.min(1, ratio)), 4);
       }
     });
   }
 
-  // 3. Top-right WORLD MAP + spacious 2-row legend
-  const mapW = isCover ? 206 : 228;
-  const mapH = isCover ? 166 : 184;
+  // 3. Top-right 18-mesa radar
   if (!state.showAtlasCard) {
-    drawWorldMap(ctx, state, { x: W - mapW - pad, y: topY, w: mapW, h: mapH }, dark, false);
+    drawWorldMap(ctx, state, { x: W - 224 - pad, y: topY, w: 224, h: 196 }, false);
   }
 
-  // 4. Right-side vertical postcard summary card on completion / atlas shot
+  // 4. Right-side 18-MESA ARCHIPELAGO DOSSIER card (shot 4 / completion)
   if (state.showAtlasCard) {
-    const cw = 304;
-    const ch = H - 84;
-    const cx = W - cw - 30;
-    const cy = 42;
-    rrect(ctx, cx, cy, cw, ch, 18);
-    ctx.fillStyle = 'rgba(246, 238, 220, 0.93)';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = PALETTE.inkHex;
-    ctx.stroke();
+    const cw = 336, ch = H - 44, cx = W - cw - 20, cy = 22;
+    drawPanel(ctx, cx, cy, cw, ch, 16);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 11px "Segoe UI", sans-serif';
+    ctx.fillStyle = '#5CEBC8';
+    ctx.fillText('18-MESA ARCHIPELAGO DOSSIER', cx + cw * 0.5, cy + 28);
+    ctx.font = '900 36px "Segoe UI", sans-serif';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('SKYHINGE', cx + cw * 0.5, cy + 64);
 
-    // Inner brass frame
-    rrect(ctx, cx + 10, cy + 10, cw - 20, ch - 20, 12);
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#B88B28';
-    ctx.stroke();
+    drawCrossSectionDiagram(ctx, cx + 18, cy + 88, cw - 36, 92);
 
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 12px "Segoe UI", sans-serif';
-    ctx.fillStyle = PALETTE.jadeHex;
-    ctx.fillText('SKY ATLAS COMPLETE', cx + cw * 0.5, cy + 44);
-
-    ctx.font = '900 42px "Segoe UI", sans-serif';
-    ctx.fillStyle = PALETTE.inkHex;
-    ctx.fillText('SKYHINGE', cx + cw * 0.5, cy + 92);
-
-    ctx.font = '800 16px "Segoe UI", sans-serif';
-    ctx.fillStyle = PALETTE.terracottaHex;
-    ctx.fillText('BOTH SIDES LIT', cx + cw * 0.5, cy + 128);
-
-    // Decorative gold divider
-    ctx.fillStyle = '#F2B705';
-    ctx.fillRect(cx + 42, cy + 154, cw - 84, 3);
-
-    const stats = [
-      ['MESAS SURVEYED', '6 / 6'],
-      ['WIND-HINGES LIT', `${state.hingesLit.size} / 12`],
-      ['SUN-SEEDS FOUND', `${state.seedsFound.size} / 24`],
-      ['BRONZE RING-GATES', `${state.world.counts.gates}`],
-      ['FLIP-SLAB BRIDGE', `${state.world.counts.slabs}`],
-      ['TERRACE FEATURES', `${state.world.counts.terraces}`],
+    const rows = [
+      ['FLOATING MESAS', `${c.mesas}`, '#E05B38'],
+      ['WIND-HINGES LIT', `${state.hingesLit.size} / ${c.hinges}`, '#F4B924'],
+      ['SUN-SEEDS FOUND', `${state.seedsFound.size} / ${c.seeds}`, '#F4B924'],
+      ['BRONZE & THERMAL GATES', `${c.gates}`, '#5CEBC8'],
+      ['ARTICULATED BRIDGE SLABS', `${c.slabs}`, '#5CEBC8'],
+      ['BAKED ARCHIPELAGO RUINS', c.ruins.toLocaleString(), '#FFFFFF'],
     ];
-    stats.forEach(([k, v], i) => {
-      const sy = cy + 196 + i * 52;
-      ctx.font = '800 11px "Segoe UI", sans-serif';
-      ctx.fillStyle = 'rgba(44,30,22,0.68)';
-      ctx.textAlign = 'left';
-      ctx.fillText(k, cx + 30, sy);
-      ctx.font = '900 26px "Segoe UI", sans-serif';
-      ctx.fillStyle = i < 3 ? PALETTE.terracottaHex : PALETTE.cobaltHex;
-      ctx.textAlign = 'right';
-      ctx.fillText(v, cx + cw - 30, sy);
-      ctx.fillStyle = 'rgba(44,30,22,0.12)';
-      ctx.fillRect(cx + 30, sy + 20, cw - 60, 1.5);
+    rows.forEach(([k, v, col], i) => {
+      const sy = cy + 216 + i * 54;
+      ctx.font = '800 10.5px "Segoe UI", sans-serif';
+      ctx.fillStyle = '#A8B8CE'; ctx.textAlign = 'left';
+      ctx.fillText(k, cx + 24, sy);
+      ctx.font = '900 28px "Segoe UI", sans-serif';
+      ctx.fillStyle = col; ctx.textAlign = 'right';
+      ctx.fillText(v, cx + cw - 24, sy);
+      ctx.fillStyle = 'rgba(235, 184, 72, 0.20)';
+      ctx.fillRect(cx + 24, sy + 22, cw - 48, 1.2);
     });
 
-    // Buttons
-    const b1y = cy + ch - 134;
-    rrect(ctx, cx + 28, b1y, cw - 56, 44, 10);
-    ctx.fillStyle = PALETTE.terracottaHex;
-    ctx.fill();
-    ctx.font = '800 14px "Segoe UI", sans-serif';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.textAlign = 'center';
-    ctx.fillText('KEEP FLYING  [ENTER]', cx + cw * 0.5, b1y + 22);
-
-    const b2y = cy + ch - 78;
-    rrect(ctx, cx + 28, b2y, cw - 56, 40, 10);
-    ctx.fillStyle = PALETTE.cobaltHex;
-    ctx.fill();
-    ctx.fillStyle = '#F6E8CC';
-    ctx.fillText('NEW SKY  [R]', cx + cw * 0.5, b2y + 20);
+    const b1y = cy + ch - 118;
+    rr(ctx, cx + 22, b1y, cw - 44, 42, 10);
+    ctx.fillStyle = '#E05B38'; ctx.fill();
+    ctx.font = '800 14px "Segoe UI", sans-serif'; ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center';
+    ctx.fillText('KEEP FLYING  [ENTER]', cx + cw * 0.5, b1y + 21);
+    const b2y = cy + ch - 66;
+    rr(ctx, cx + 22, b2y, cw - 44, 40, 10);
+    ctx.fillStyle = '#25B8A0'; ctx.fill();
+    ctx.fillStyle = '#0B1220';
+    ctx.fillText('NEXT SEED  [R]', cx + cw * 0.5, b2y + 20);
   }
 
-  // 5. Bottom-right flip inclinometer & airspeed gauge
+  // 5. Bottom-right dual-hemisphere mechanical flip compass
   if (!state.showAtlasCard) {
-    const rw = 374;
-    const rh = 116;
-    const rx = W - rw - pad;
-    const ry = H - rh - pad;
-    rrect(ctx, rx, ry, rw, rh, 12);
-    ctx.fillStyle = panelBg;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = stroke;
-    ctx.stroke();
+    const rw = 374, rh = 122, rx = W - rw - pad, ry = H - rh - pad;
+    drawPanel(ctx, rx, ry, rw, rh, 12);
 
-    const mIdx = state.focusMesaIndex !== undefined && state.focusMesaIndex !== null
-      ? state.focusMesaIndex
-      : nearestMesaIndex(state);
+    const mIdx = state.focusMesaIndex !== null && state.focusMesaIndex !== undefined ? state.focusMesaIndex : nearestMesaIndex(state);
     const ms = state.mesaState[mIdx];
-    const flipPct = Math.round(ms.flip * 100);
+    const flipDeg = Math.round(ms.flip * 180);
     const flipping = isMesaFlipping(ms.flip);
-    const sideLabel = flipping ? `FLIP ${flipPct}%` : (mesaUpSide(ms.flip) === 'belly' ? 'BELLY' : 'TOP');
+    const belly = mesaUpSide(ms.flip) === 'belly';
+    const sideLabel = flipping ? `FLIP ${flipDeg}°` : (belly ? 'BELLY 180°' : 'TOP 0°');
     const knots = Math.round((state.displaySpeed !== null ? state.displaySpeed : state.player.speed) * PHYSICS.speedToKt);
+    const altM = Math.round(1120 + (state.mode === 'GLIDER' ? state.glider.pos[1] : state.player.pos[1]) * 4.2);
 
-    // Semi-circular inclinometer dial
-    const dialX = rx + 50;
-    const dialY = ry + 50;
-    ctx.beginPath();
-    ctx.arc(dialX, dialY, 26, Math.PI, 0, false);
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = dark ? 'rgba(95,227,194,0.32)' : 'rgba(44,30,22,0.20)';
-    ctx.stroke();
+    // Dual-hemisphere rotating compass disc (crimson TOP / emerald BELLY)
+    const dx = rx + 52, dy = ry + 48, dr = 30;
+    ctx.save(); ctx.translate(dx, dy); ctx.rotate(ms.flip * Math.PI);
+    ctx.beginPath(); ctx.arc(0, 0, dr, Math.PI, 0, false); ctx.closePath();
+    ctx.fillStyle = '#E05B38'; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, dr, 0, Math.PI, false); ctx.closePath();
+    ctx.fillStyle = '#25B8A0'; ctx.fill();
+    ctx.lineWidth = 2.4; ctx.strokeStyle = '#F4B924';
+    ctx.beginPath(); ctx.arc(0, 0, dr, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-dr, 0); ctx.lineTo(dr, 0); ctx.strokeStyle = '#0B1220'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.moveTo(dx, dy - dr - 6); ctx.lineTo(dx - 5, dy - dr + 1); ctx.lineTo(dx + 5, dy - dr + 1); ctx.closePath(); ctx.fill();
 
-    const ang = Math.PI + ms.flip * Math.PI;
-    ctx.beginPath();
-    ctx.moveTo(dialX, dialY);
-    ctx.lineTo(dialX + Math.cos(ang) * 24, dialY + Math.sin(ang) * 24);
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = flipping ? '#F2B705' : (mesaUpSide(ms.flip) === 'belly' ? '#5FE3C2' : PALETTE.terracottaHex);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(dialX, dialY, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = ink;
-    ctx.fill();
-
-    // Text readouts
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 10.5px "Segoe UI", sans-serif';
-    ctx.fillStyle = muted;
-    ctx.fillText(state.world.mesas[mIdx].short, rx + 92, ry + 25);
-
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '800 10.5px "Segoe UI", sans-serif'; ctx.fillStyle = '#A8B8CE';
+    ctx.fillText(state.world.mesas[mIdx].short, rx + 96, ry + 24);
     ctx.font = '900 24px "Segoe UI", sans-serif';
-    ctx.fillStyle = flipping ? '#F2B705' : (mesaUpSide(ms.flip) === 'belly' ? (dark ? '#5FE3C2' : PALETTE.jadeHex) : ink);
-    ctx.fillText(sideLabel, rx + 92, ry + 50);
+    ctx.fillStyle = flipping ? '#F4B924' : (belly ? '#5CEBC8' : '#FFD4BE');
+    ctx.fillText(sideLabel, rx + 96, ry + 50);
 
-    ctx.font = '900 19px "Segoe UI", sans-serif';
-    ctx.fillStyle = PALETTE.terracottaHex;
     ctx.textAlign = 'right';
-    ctx.fillText(`${knots} KT`, rx + rw - 14, ry + 26);
+    ctx.font = '900 22px "Segoe UI", sans-serif'; ctx.fillStyle = '#F4B924';
+    ctx.fillText(`${knots} KT`, rx + rw - 14, ry + 28);
+    ctx.font = '800 13px "Segoe UI", sans-serif'; ctx.fillStyle = '#5CEBC8';
+    ctx.fillText(`ALT ${altM.toLocaleString()}M`, rx + rw - 14, ry + 54);
 
     // Thermal bar
-    const barX = rx + 14;
-    const barY = ry + 73;
-    const barW = rw - 28;
-    rrect(ctx, barX, barY, barW, 8, 4);
-    ctx.fillStyle = dark ? 'rgba(255,255,255,0.14)' : 'rgba(44,30,22,0.16)';
-    ctx.fill();
-    rrect(ctx, barX, barY, Math.max(4, barW * state.glider.thermal), 8, 4);
-    ctx.fillStyle = state.mode === 'GLIDER' ? '#5FE3C2' : '#F2B705';
-    ctx.fill();
+    const bx = rx + 14, by = ry + 84, bw = rw - 28;
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    rr(ctx, bx, by, bw, 7, 3.5); ctx.fill();
+    rr(ctx, bx, by, Math.max(6, bw * state.glider.thermal), 7, 3.5);
+    ctx.fillStyle = state.mode === 'GLIDER' ? '#5CEBC8' : '#F4B924'; ctx.fill();
 
-    ctx.font = '800 10.5px "Segoe UI", sans-serif';
-    ctx.fillStyle = dark ? 'rgba(246, 232, 204, 0.88)' : PALETTE.inkHex;
-    ctx.textAlign = 'center';
-    ctx.fillText('[E] PULL · [F] FLIP · [V] GLIDE · [G] CALL · [TAB] MAP · [R] RESET', rx + rw * 0.5, ry + 98);
+    ctx.font = '800 10px "Segoe UI", sans-serif'; ctx.fillStyle = '#DCE6F2'; ctx.textAlign = 'center';
+    ctx.fillText('[E] PULL · [F] FLIP · [V] GLIDE · [G] CALL · [TAB] MAP · [R] RESET', rx + rw * 0.5, ry + 106);
   }
 
-  // 6. Bottom-center contextual action prompt button
-  const promptText = state.showAtlasCard ? '' : (state.forcedPrompt || (() => {
-    if (state.mode !== 'FOOT') return '';
+  // 6. Contextual prompt (strictly suppressed when state.frozen === true!)
+  if (!state.frozen && !state.showAtlasCard && state.mode === 'FOOT') {
     const near = findNearestInteract(state);
-    if (!near) return '';
-    if (near.type === 'hinge') return near.lit ? '[E] FLIP MESA' : '[E] PULL HINGE';
-    if (near.type === 'seed') return '[E] TAKE SEED';
-    if (near.type === 'glider') return '[V] BOARD GLIDER';
-    return '';
-  })());
-
-  if (promptText) {
-    const pw = Math.max(216, promptText.length * 14 + 44);
-    const ph = 44;
-    const px = (W - pw) * 0.5;
-    const py = H - ph - 22;
-    rrect(ctx, px, py, pw, ph, 22);
-    ctx.fillStyle = '#F2B705';
-    ctx.fill();
-    ctx.lineWidth = 2.6;
-    ctx.strokeStyle = PALETTE.inkHex;
-    ctx.stroke();
-    ctx.font = '900 17px "Segoe UI", sans-serif';
-    ctx.fillStyle = PALETTE.inkHex;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(promptText, W * 0.5, py + ph * 0.5 + 1);
+    const txt = near ? (near.type === 'hinge' ? (near.lit ? '[E] FLIP MESA' : '[E] PULL HINGE') : near.type === 'seed' ? '[E] TAKE SEED' : '[V] BOARD GLIDER') : '';
+    if (txt) {
+      const pw = Math.max(206, txt.length * 13 + 38), ph = 42, px = (W - pw) * 0.5, py = H - ph - 20;
+      rr(ctx, px, py, pw, ph, 21);
+      ctx.fillStyle = 'rgba(11, 18, 32, 0.92)'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#F4B924'; ctx.stroke();
+      ctx.font = '900 16px "Segoe UI", sans-serif'; ctx.fillStyle = '#F4B924';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, W * 0.5, py + ph * 0.5 + 1);
+    }
   }
 
-  // 7. Enlarged TAB map overlay
   if (state.showBigMap && !state.showAtlasCard) {
-    drawWorldMap(ctx, state, { x: W * 0.5 - 280, y: H * 0.5 - 220, w: 560, h: 440 }, dark, true);
+    drawWorldMap(ctx, state, { x: W * 0.5 - 300, y: H * 0.5 - 235, w: 600, h: 470 }, true);
   }
 }
