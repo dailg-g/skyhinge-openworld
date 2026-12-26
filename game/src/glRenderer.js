@@ -6,8 +6,8 @@
 import { PALETTE, SKY_MOODS } from './config.js';
 import { computeBridgeAnchors, computeSlabTransform, isMesaFlipping, mesaLocalToWorld, mesaModelMatrix } from './hingeFold.js';
 import {
-  buildAbutmentMesh, buildBirdMesh, buildCloudPuffMesh, buildGateMesh,
-  buildGliderMesh, buildHingeMesh, buildMesaHullMesh, buildMillRotorMesh,
+  buildAbutmentMesh, buildAirshipMesh, buildBirdMesh, buildCloudPuffMesh, buildGateMesh,
+  buildGliderMesh, buildHingeMesh, buildHorizonSpireMesh, buildMesaHullMesh, buildMillRotorMesh,
   buildOrreryRingsMesh, buildSeedMesh, buildSlabMesh, buildTravelerMesh, buildUnitDiscMesh,
 } from './meshBuilder.js';
 import { v3Cross, v3Norm, v3Sub } from './random.js';
@@ -77,8 +77,8 @@ void main() { vUv = P[gl_VertexID]; gl_Position = vec4(P[gl_VertexID], 0.9999, 1
 const SKY_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
-uniform vec3 uCamRight, uCamUp, uCamFwd, uZenith, uMid, uHorizon, uNadir, uSunDir, uSunDisc;
-uniform float uTanHalfFov, uAspect, uDawnDim;
+uniform vec3 uCamRight, uCamUp, uCamFwd, uZenith, uMid, uHorizon, uNadir, uSunDir, uSunDisc, uMoonDir;
+uniform float uTanHalfFov, uAspect, uDawnDim, uDuskAmt;
 out vec4 fragColor;
 void main() {
   vec3 dir = normalize(uCamFwd + uCamRight * (vUv.x * uAspect * uTanHalfFov) + uCamUp * (vUv.y * uTanHalfFov));
@@ -88,6 +88,34 @@ void main() {
   col = mix(col, uZenith, smoothstep(0.58, 0.88, h));
   float hBand = pow(clamp(1.0 - abs(dir.y + 0.01) * 3.8, 0.0, 1.0), 2.3);
   col = mix(col, uHorizon, hBand * 0.34);
+  // Subtle ringed crescent moon high in clear sky (ethereal in MORNING/DAWN, luminous in DUSK!)
+  vec3 md = normalize(uMoonDir);
+  float mdot = dot(dir, md);
+  float mDisc = smoothstep(0.9968, 0.9974, mdot);
+  float mCut = smoothstep(0.9972, 0.9978, dot(dir, normalize(md + vec3(-0.022, 0.018, 0.0))));
+  float crescent = clamp(mDisc - mCut * 0.92, 0.0, 1.0);
+  float mGlow = pow(clamp(mdot, 0.0, 1.0), 48.0) * mix(0.10, 0.22, uDuskAmt);
+  vec3 mSide = normalize(cross(vec3(0.0, 1.0, 0.0), md));
+  vec3 mUp = cross(md, mSide);
+  vec2 mp = vec2(dot(dir - md, mSide), dot(dir - md, mUp));
+  vec2 rp = vec2(mp.x * 0.92 + mp.y * 0.38, (mp.y * 0.92 - mp.x * 0.38) * 3.4);
+  float ring = smoothstep(0.018, 0.008, abs(length(rp) - 0.115)) * smoothstep(0.985, 0.996, mdot);
+  vec3 moonCol = mix(vec3(0.84, 0.93, 0.99), vec3(0.76, 0.96, 0.94), uDuskAmt);
+  col += moonCol * mGlow;
+  col = mix(col, moonCol, clamp(crescent * mix(0.38, 0.86, uDuskAmt) + ring * mix(0.24, 0.56, uDuskAmt), 0.0, 0.92));
+  // Fine soft circular pin-point dusk stars (zero blocky squares!)
+  if (uDuskAmt > 0.5 && dir.y > 0.08) {
+    vec2 suv = vec2(atan(dir.z, dir.x), dir.y) * 62.0;
+    vec2 sg = floor(suv);
+    vec2 gf = fract(suv) - 0.5;
+    float sh = fract(sin(dot(sg, vec2(127.1, 311.7))) * 43758.5453);
+    if (sh > 0.935) {
+      vec2 jitter = vec2(fract(sh * 17.3) - 0.5, fract(sh * 31.7) - 0.5) * 0.46;
+      float dotS = smoothstep(0.085, 0.015, length(gf - jitter));
+      float fade = smoothstep(0.08, 0.28, dir.y) * smoothstep(0.992, 0.972, mdot);
+      col += vec3(0.92, 0.96, 1.0) * dotS * fade * 0.85;
+    }
+  }
   // Clean smooth glowing sun halo (strictly no stripes, no blowout!)
   float sdot = dot(dir, normalize(uSunDir));
   float broadHalo = pow(clamp(sdot * 0.5 + 0.5, 0.0, 1.0), 9.0) * mix(0.16, 0.12, uDawnDim);
@@ -122,7 +150,7 @@ precision highp float;
 in vec3 vNrm, vCol, vWorld;
 in float vEmi;
 uniform vec3 uCamPos, uSunDir, uSunCol, uAmbWarm, uAmbCool, uFogCol, uTint, uCloudShadow, uCloudMid;
-uniform float uFogDensity, uSoftCloud;
+uniform float uFogDensity, uSoftCloud, uFogBoost;
 out vec4 fragColor;
 void main() {
   vec3 n = normalize(vNrm);
@@ -150,8 +178,9 @@ void main() {
     // Gentle jade underside bounce
     lit += vec3(0.24, 0.82, 0.72) * clamp(-n.y, 0.0, 1.0) * 0.16;
     col = mix(lit, vCol * uTint * 1.16, clamp(vEmi, 0.0, 0.94));
-    float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.35));
-    col = mix(col, uFogCol, clamp(fog, 0.0, 0.80));
+    float fog = 1.0 - exp(-pow(dist * uFogDensity * uFogBoost, 1.32));
+    if (uFogBoost > 1.5) fog = max(fog, 0.52);
+    col = mix(col, uFogCol, clamp(fog, 0.0, 0.88));
   }
   fragColor = vec4(col, 1.0);
 }`;
@@ -270,8 +299,8 @@ export function createGLRenderer(canvas, world) {
   gl.bindVertexArray(null);
 
   const U = (p, names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)]));
-  const uSky = U(skyProg, ['uCamRight', 'uCamUp', 'uCamFwd', 'uTanHalfFov', 'uAspect', 'uZenith', 'uMid', 'uHorizon', 'uNadir', 'uSunDir', 'uSunDisc', 'uDawnDim']);
-  const uMain = U(mainProg, ['uVP', 'uModel', 'uNrmMat', 'uCamPos', 'uSunDir', 'uSunCol', 'uAmbWarm', 'uAmbCool', 'uFogCol', 'uFogDensity', 'uTint', 'uCloudShadow', 'uCloudMid', 'uSoftCloud']);
+  const uSky = U(skyProg, ['uCamRight', 'uCamUp', 'uCamFwd', 'uTanHalfFov', 'uAspect', 'uZenith', 'uMid', 'uHorizon', 'uNadir', 'uSunDir', 'uSunDisc', 'uMoonDir', 'uDawnDim', 'uDuskAmt']);
+  const uMain = U(mainProg, ['uVP', 'uModel', 'uNrmMat', 'uCamPos', 'uSunDir', 'uSunCol', 'uAmbWarm', 'uAmbCool', 'uFogCol', 'uFogDensity', 'uTint', 'uCloudShadow', 'uCloudMid', 'uSoftCloud', 'uFogBoost']);
   const uOut = U(outProg, ['uVP', 'uModel', 'uCamPos', 'uOutScale', 'uInkCol', 'uFogCol']);
   const uShad = U(shadowProg, ['uVP', 'uModel', 'uColor', 'uAlpha']);
   const uFx = U(fxProg, ['uVP']);
@@ -295,6 +324,9 @@ export function createGLRenderer(canvas, world) {
       glider: uploadMesh(gl, buildGliderMesh()),
       cloud: uploadMesh(gl, buildCloudPuffMesh()),
       bird: uploadMesh(gl, buildBirdMesh()),
+      spire0: uploadMesh(gl, buildHorizonSpireMesh(0)),
+      spire1: uploadMesh(gl, buildHorizonSpireMesh(1)),
+      airship: uploadMesh(gl, buildAirshipMesh()),
       disc: uploadDisc(gl, buildUnitDiscMesh()),
     };
   }
@@ -313,7 +345,7 @@ export function createGLRenderer(canvas, world) {
     const fwd = v3Norm(v3Sub(target, eye));
     const right = v3Norm(v3Cross(fwd, [0, 1, 0]));
     const up = v3Cross(right, fwd);
-    const vp = mat4Mul(mat4Persp(fov, aspect, 0.6, 860), mat4Look(eye, target));
+    const vp = mat4Mul(mat4Persp(fov, aspect, 0.6, 1080), mat4Look(eye, target));
 
     // 1. Sky backdrop
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
@@ -323,7 +355,10 @@ export function createGLRenderer(canvas, world) {
     gl.uniform3fv(uSky.uZenith, mood.zenith); gl.uniform3fv(uSky.uMid, mood.mid);
     gl.uniform3fv(uSky.uHorizon, mood.horizon); gl.uniform3fv(uSky.uNadir, mood.nadir);
     gl.uniform3fv(uSky.uSunDir, mood.sunDir); gl.uniform3fv(uSky.uSunDisc, mood.sunDisc);
+    const moonDir = state.mood === 'DUSK' ? [0.36, 0.28, -0.89] : (state.shotId === 'glide' ? [0.88, 0.24, -0.40] : [0.34, 0.30, 0.89]);
+    gl.uniform3fv(uSky.uMoonDir, moonDir);
     gl.uniform1f(uSky.uDawnDim, state.mood === 'DAWN' ? 1.0 : 0.0);
+    gl.uniform1f(uSky.uDuskAmt, state.mood === 'DUSK' ? 1.0 : 0.0);
     gl.bindVertexArray(skyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     const drawList = [], shadowList = [], time = state.time;
@@ -396,13 +431,40 @@ export function createGLRenderer(canvas, world) {
       });
     }
 
-    // 3-layer soft clouds
+    // 4-layer clouds + distant cloud anvil towers
     for (const cl of state.world.clouds) {
       const driftX = Math.sin(time * 0.04 * cl.speed + cl.rot) * 6.0;
       drawList.push({ mesh: meshes.cloud, mat: mat4TRS([cl.x + driftX, cl.y, cl.z], cl.rot, 0, 0, cl.sx, cl.sy, cl.sz), tint: mood.cloudTop, outline: false, softCloud: true });
     }
 
-    // Soaring silhouette birds
+    // Distant sky-spire horizon silhouettes with strong aerial perspective fog fade (skipped on atlas overview)
+    if (state.shotId !== 'atlas') {
+      for (const sp of state.world.horizonSpires) {
+        drawList.push({
+          mesh: sp.kind ? meshes.spire1 : meshes.spire0,
+          mat: mat4TRS([sp.x, sp.y, sp.z], sp.yaw, 0, 0, sp.scale, sp.scale, sp.scale),
+          tint: state.mood === 'DUSK' ? [0.84, 0.78, 0.94] : [0.94, 0.96, 1.0],
+          outline: false, fogBoost: 2.4,
+        });
+      }
+    }
+
+    // 6 cruising ancient wind-bark airships + soft cloud exhaust wisps
+    const shipTrails = [];
+    for (const sh of state.world.airships) {
+      const ang = time * sh.speed + sh.phase;
+      const sx = sh.x + Math.cos(ang) * sh.orbitR * 0.45;
+      const sz = sh.z + Math.sin(ang) * sh.orbitR * 0.45;
+      const sy = sh.y + Math.sin(time * 0.65 + sh.phase) * 1.4;
+      drawList.push({
+        mesh: meshes.airship,
+        mat: mat4TRS([sx, sy, sz], sh.yaw, Math.sin(time * 0.5 + sh.phase) * 0.04, 0, sh.scale, sh.scale, sh.scale),
+        tint: [1, 1, 1], outline: false,
+      });
+      shipTrails.push({ sx, sy, sz, yaw: sh.yaw, s: sh.scale });
+    }
+
+    // 42 V-formation migrating birds
     for (const bd of state.world.birds) {
       const a = bd.phase + time * bd.speed;
       const bx = Math.cos(a) * bd.radius, bz = Math.sin(a) * bd.radius;
@@ -440,6 +502,7 @@ export function createGLRenderer(canvas, world) {
       gl.uniformMatrix3fv(uMain.uNrmMat, false, mat3Of(item.mat));
       gl.uniform3fv(uMain.uTint, item.tint);
       gl.uniform1f(uMain.uSoftCloud, item.softCloud ? 1 : 0);
+      gl.uniform1f(uMain.uFogBoost, item.fogBoost ?? 1.0);
       gl.bindVertexArray(item.mesh.vao);
       gl.drawArrays(gl.TRIANGLES, 0, item.mesh.count);
     }
@@ -547,6 +610,67 @@ export function createGLRenderer(canvas, world) {
           const p1 = [a[0] + dx * u1, a[1] + (b[1] - a[1]) * u1 + 14 + Math.sin(u1 * Math.PI) * (br.cross ? 18 : 9), a[2] + dz * u1];
           pushTri(fxVerts, [p0[0] - px, p0[1], p0[2] - pz], [p1[0] - px, p1[1], p1[2] - pz], [p1[0] + px, p1[1], p1[2] + pz], col);
           pushTri(fxVerts, [p0[0] - px, p0[1], p0[2] - pz], [p1[0] + px, p1[1], p1[2] + pz], [p0[0] + px, p0[1], p0[2] + pz], col);
+        }
+      }
+    }
+
+    // Cliff waterfalls & glowing jade spring cascades pouring vertically into cloud sea
+    for (const wf of state.world.waterfalls) {
+      const m = state.world.mesas[wf.mesaIndex];
+      const flip = state.mesaState[wf.mesaIndex].flip;
+      const topPos = mesaLocalToWorld(m, flip, wf.localPos);
+      // Skip waterfalls buried deep beneath the opposite hull face
+      if (wf.side === 'top' && flip > 0.78) continue;
+      if (wf.side === 'belly' && flip < 0.22) continue;
+      const segs = 7, hw = wf.width * 0.5;
+      const colTop = wf.side === 'belly' ? [0.40, 0.98, 0.86, 0.76] : [0.92, 0.98, 1.0, 0.74];
+      const colMid = wf.side === 'belly' ? [0.22, 0.88, 0.80, 0.44] : [0.60, 0.86, 0.98, 0.42];
+      const colBot = [colMid[0], colMid[1], colMid[2], 0.0];
+      for (let s = 0; s < segs; s++) {
+        const u0 = s / segs, u1 = (s + 1) / segs;
+        const y0 = topPos[1] - u0 * wf.drop, y1 = topPos[1] - u1 * wf.drop;
+        const w0 = hw * (1 + u0 * 0.75), w1 = hw * (1 + u1 * 0.75);
+        const c0 = u0 < 0.35 ? colTop : (u0 < 0.7 ? colMid : colBot);
+        const c1 = u1 < 0.35 ? colMid : colBot;
+        // Crossed double planes so waterfall reads full from any camera angle
+        pushTri(fxVerts, [topPos[0] - w0, y0, topPos[2]], [topPos[0] - w1, y1, topPos[2]], [topPos[0] + w1, y1, topPos[2]], c0, c1, c1);
+        pushTri(fxVerts, [topPos[0] - w0, y0, topPos[2]], [topPos[0] + w1, y1, topPos[2]], [topPos[0] + w0, y0, topPos[2]], c0, c1, c0);
+        pushTri(fxVerts, [topPos[0], y0, topPos[2] - w0], [topPos[0], y1, topPos[2] - w1], [topPos[0], y1, topPos[2] + w1], c0, c1, c1);
+        pushTri(fxVerts, [topPos[0], y0, topPos[2] - w0], [topPos[0], y1, topPos[2] + w1], [topPos[0], y0, topPos[2] + w0], c0, c1, c0);
+      }
+    }
+
+    // Subtle soft cloud wake wisps trailing behind each sky-galleon
+    for (const st of shipTrails) {
+      const fx = Math.sin(st.yaw), fz = Math.cos(st.yaw);
+      const a0 = [st.sx - fx * 3.8 * st.s, st.sy - 0.8 * st.s, st.sz - fz * 3.8 * st.s];
+      const a1 = [st.sx - fx * 15 * st.s, st.sy - 0.3 * st.s, st.sz - fz * 15 * st.s];
+      const c0 = [0.96, 0.98, 1.0, 0.32], c1 = [0.96, 0.98, 1.0, 0.0];
+      pushTri(fxVerts, [a0[0], a0[1] - 0.55, a0[2]], [a1[0], a1[1] - 1.2, a1[2]], [a1[0], a1[1] + 1.2, a1[2]], c0, c1, c1);
+      pushTri(fxVerts, [a0[0], a0[1] - 0.55, a0[2]], [a1[0], a1[1] + 1.2, a1[2]], [a0[0], a0[1] + 0.55, a0[2]], c0, c1, c0);
+    }
+
+    // Subtle flowing high-sky wind-stream filaments (skip WS4/WS5 on dusk belly shot so sun stays 100% pure!)
+    if (state.shotId !== 'atlas') {
+      for (let wi = 0; wi < state.world.windStreams.length; wi++) {
+        if (state.shotId === 'belly' && (wi === 4 || wi === 5)) continue;
+        const ws = state.world.windStreams[wi];
+        const dx = Math.sin(ws.yaw), dz = Math.cos(ws.yaw);
+        const segs = 14;
+        for (let s = 0; s < segs; s++) {
+          const u0 = s / segs - 0.5, u1 = (s + 1) / segs - 0.5;
+          const pt = (u) => [
+            ws.cx + dx * u * ws.len,
+            ws.cy + Math.sin(u * Math.PI * 2 + time * 0.9 + ws.phase) * ws.amp,
+            ws.cz + dz * u * ws.len,
+          ];
+          const p0 = pt(u0), p1 = pt(u1), hw = 0.20;
+          const al0 = Math.sin((u0 + 0.5) * Math.PI) * 0.22;
+          const al1 = Math.sin((u1 + 0.5) * Math.PI) * 0.22;
+          const tint = state.mood === 'DUSK' ? [0.98, 0.86, 0.78] : [0.90, 0.98, 0.98];
+          const c0 = [tint[0], tint[1], tint[2], al0], c1 = [tint[0], tint[1], tint[2], al1];
+          pushTri(fxVerts, [p0[0], p0[1] - hw, p0[2]], [p1[0], p1[1] - hw, p1[2]], [p1[0], p1[1] + hw, p1[2]], c0, c1, c1);
+          pushTri(fxVerts, [p0[0], p0[1] - hw, p0[2]], [p1[0], p1[1] + hw, p1[2]], [p0[0], p0[1] + hw, p0[2]], c0, c1, c0);
         }
       }
     }

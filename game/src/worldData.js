@@ -207,28 +207,93 @@ export function worldData(seed = 1) {
     }
   }
 
-  // 3-layer multi-altitude soft cloud sea
+  // 4-layer Miyazaki volumetric cloud sea kept safely below Tier-3 islets (y=-16..-12) so zero islands get buried!
   const clouds = [];
-  for (let i = 0; i < 66; i++) {
-    const layer = i < 24 ? 0 : i < 48 ? 1 : 2;
-    const a = (i / (layer === 0 ? 24 : layer === 1 ? 24 : 18)) * Math.PI * 2 + rng() * 0.35;
-    const rad = layer === 0 ? 30 + rng() * 140 : layer === 1 ? 115 + rng() * 165 : 180 + rng() * 190;
-    const y = layer === 0 ? -42 - rng() * 14 : layer === 1 ? -28 - rng() * 18 : -10 - rng() * 20;
+  for (let i = 0; i < 110; i++) {
+    const layer = i < 30 ? 0 : i < 64 ? 1 : i < 90 ? 2 : 3;
+    const countL = layer === 0 ? 30 : layer === 1 ? 34 : layer === 2 ? 26 : 20;
+    const idxL = layer === 0 ? i : layer === 1 ? i - 30 : layer === 2 ? i - 64 : i - 90;
+    const a = (idxL / countL) * Math.PI * 2 + rng() * 0.32;
+    const rad = layer === 0 ? 30 + rng() * 165 : layer === 1 ? 115 + rng() * 185 : layer === 2 ? 255 + rng() * 155 : 135 + rng() * 165;
+    const y = layer === 0 ? -50 - rng() * 12 : layer === 1 ? -34 - rng() * 12 : layer === 2 ? -28 - rng() * 16 : -22 + rng() * 8;
     clouds.push({
       x: Math.cos(a) * rad, y, z: Math.sin(a) * rad,
-      sx: 28 + rng() * 44, sy: 2.2 + rng() * 2.8, sz: 22 + rng() * 32,
-      rot: rng() * Math.PI * 2, speed: 0.3 + rng() * 0.6, layer,
+      sx: layer === 2 ? 28 + rng() * 32 : layer === 3 ? 24 + rng() * 24 : 30 + rng() * 44,
+      sy: layer === 2 ? 9 + rng() * 11 : layer === 3 ? 1.8 + rng() * 1.1 : 2.6 + rng() * 2.8,
+      sz: layer === 2 ? 22 + rng() * 24 : layer === 3 ? 11 + rng() * 8 : 22 + rng() * 34,
+      rot: rng() * Math.PI * 2, speed: 0.25 + rng() * 0.55, layer,
     });
   }
 
+  // 42 migrating sky-birds in 6 V-formation flocks
   const birds = [];
-  for (let i = 0; i < 28; i++) {
-    birds.push({
-      radius: 48 + rng() * 115,
-      height: 18 + rng() * 46,
-      phase: (i / 28) * Math.PI * 2,
-      speed: 0.09 + rng() * 0.11,
-      scale: 0.8 + rng() * 0.65,
+  for (let fl = 0; fl < 6; fl++) {
+    const ba = (fl / 6) * Math.PI * 2 + 0.18, br = 68 + (fl % 3) * 42, bh = 24 + (fl % 4) * 11;
+    const spd = 0.08 + (fl % 3) * 0.025;
+    for (let k = 0; k < 7; k++) {
+      const rank = Math.ceil(k / 2), side = k === 0 ? 0 : (k % 2 ? -1 : 1);
+      birds.push({
+        radius: br + rank * 3.2 * side,
+        height: bh + rank * 0.9 + (side === 0 ? 0.4 : 0),
+        phase: ba - rank * 0.042,
+        speed: spd,
+        scale: 0.78 + (k === 0 ? 0.35 : (fl % 2) * 0.18),
+      });
+    }
+  }
+
+  // 12 distant sky-spire horizon peaks arranged for atmospheric parallax without tangents, radar clipping, or dusk sun occlusion
+  const horizonSpires = [
+    { x: 300, y: -16, z: 100, scale: 28, yaw: 0.4, kind: 0 },
+    { x: 260, y: -8, z: 285, scale: 34, yaw: 1.8, kind: 1 },
+    { x: 120, y: -2, z: 345, scale: 30, yaw: 2.6, kind: 0 },
+    { x: -20, y: -6, z: 330, scale: 26, yaw: 0.9, kind: 1 },
+    { x: 225, y: 42, z: -310, scale: 36, yaw: 1.2, kind: 1 },
+    { x: 310, y: 12, z: -110, scale: 34, yaw: 2.1, kind: 0 },
+    { x: 290, y: 20, z: 235, scale: 32, yaw: 0.5, kind: 1 },
+    { x: -120, y: -12, z: 318, scale: 28, yaw: 1.5, kind: 0 },
+    { x: -280, y: 10, z: 260, scale: 32, yaw: 2.9, kind: 1 },
+    { x: -268, y: 30, z: 84, scale: 30, yaw: 0.2, kind: 0 },
+    { x: -332, y: 44, z: -48, scale: 34, yaw: 1.9, kind: 1 },
+    { x: -316, y: -4, z: -212, scale: 30, yaw: 2.4, kind: 0 },
+  ];
+
+  // 24 cliff waterfalls & jade spring cascades (2 per Tier 1 & Tier 2 mesa: 1 top cloud-fall + 1 belly jade-fall)
+  const waterfalls = [];
+  for (let i = 0; i < 12; i++) {
+    const m = mesas[i];
+    const aTop = (i * 1.37 + 0.92) % (Math.PI * 2);
+    const aBel = (aTop + Math.PI * 0.78) % (Math.PI * 2);
+    waterfalls.push({
+      mesaIndex: i, side: 'top',
+      localPos: [Math.cos(aTop) * (m.radius * 0.98), m.topY - 0.1, Math.sin(aTop) * (m.radius * 0.98)],
+      width: m.tier === 1 ? 3.0 : 2.1, drop: 28 + (i % 3) * 6,
+    });
+    waterfalls.push({
+      mesaIndex: i, side: 'belly',
+      localPos: [Math.cos(aBel) * (m.radius * 0.96), m.bellyY + 0.1, Math.sin(aBel) * (m.radius * 0.96)],
+      width: m.tier === 1 ? 2.8 : 2.0, drop: 24 + (i % 3) * 5,
+    });
+  }
+
+  // 6 cruising ancient wind-bark airships cleared from glider trails, radar corners, and atlas card edge (all H4 x < 66%)
+  const airships = [
+    { x: 104, y: 42, z: 74, orbitR: 12, yaw: 2.2, scale: 1.55, speed: 0.16, phase: 0.0 },
+    { x: 14, y: 46, z: 132, orbitR: 10, yaw: 1.1, scale: 1.32, speed: 0.14, phase: 1.2 },
+    { x: 132, y: 74, z: -81, orbitR: 12, yaw: 0.4, scale: 1.50, speed: 0.15, phase: 2.4 },
+    { x: 118, y: 90, z: 42, orbitR: 10, yaw: 2.7, scale: 1.40, speed: 0.13, phase: 3.1 },
+    { x: 54, y: 46, z: -131, orbitR: 12, yaw: -0.9, scale: 1.50, speed: 0.17, phase: 4.0 },
+    { x: -164, y: 52, z: -72, orbitR: 14, yaw: 0.8, scale: 1.55, speed: 0.14, phase: 5.2 },
+  ];
+
+  // 8 subtle high-altitude wind-stream filaments
+  const windStreams = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.3;
+    const rad = 105 + (i % 3) * 38;
+    windStreams.push({
+      cx: Math.cos(a) * rad, cy: 28 + (i % 4) * 12, cz: Math.sin(a) * rad,
+      yaw: a + Math.PI * 0.5, len: 46 + (i % 3) * 16, amp: 2.4 + (i % 2) * 1.4, phase: i * 1.1,
     });
   }
 
@@ -244,5 +309,5 @@ export function worldData(seed = 1) {
     if (counts[k] !== v) throw new Error(`worldData(${cleanSeed}): expected ${k}=${v}, got ${counts[k]}`);
   }
 
-  return { seed: cleanSeed, mesas, hinges, seeds, bridges, slabs, gates, ruins, clouds, birds, counts };
+  return { seed: cleanSeed, mesas, hinges, seeds, bridges, slabs, gates, ruins, clouds, birds, horizonSpires, waterfalls, airships, windStreams, counts };
 }

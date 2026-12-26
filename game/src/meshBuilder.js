@@ -246,9 +246,38 @@ export function buildMesaHullMesh(mesa, mesaRuins = []) {
     b.octa(ax * sgn * (r * 1.31), 0, az * sgn * (r * 1.31), 1.0, 1.0, 1.0, PALETTE.mustard, 0.55, 1);
   }
 
+  // Delicate warm-gold & jade levitation pips hugging Tier 1 equatorial rings (clean hero silhouette, zero dark speckles!)
+  if (mesa.tier === 1) {
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + mesa.index * 0.52;
+      const sr = r * 1.135;
+      const sy = (i % 2 === 0 ? 1 : -1) * 1.65;
+      b.octa(Math.cos(a) * sr, sy, Math.sin(a) * sr, 0.36, 0.52, 0.36, i % 2 ? PALETTE.jadeLight : PALETTE.mustard, 0.62, 0);
+    }
+  }
+
   const ts = mesa.tier === 1 ? 1.0 : mesa.tier === 2 ? 0.78 : 0.64;
   buildHeroTop(b, mesa.kind, mesa.topY, ts);
   buildHeroBelly(b, mesa.kind, mesa.bellyY, ts);
+
+  // Subtle biome edge accents (flags on mill, glowing spillways on aqueduct, floating crystal pips on spire)
+  if (mesa.kind === 'mill') {
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.57 + 0.5;
+      const fx = Math.cos(a) * (r * 0.84), fz = Math.sin(a) * (r * 0.84);
+      b.box(fx, mesa.topY + 2.6, fz, 0.22, 5.2, 0.22, PALETTE.brassDark, 0, 0);
+      b.box(fx + 0.9, mesa.topY + 4.3, fz, 1.7, 0.95, 0.14, PALETTE.terracotta, 0.22, 0);
+    }
+  } else if (mesa.kind === 'aqueduct') {
+    for (const sgn of [-1, 1]) {
+      b.box(sgn * r * 0.86, mesa.topY + 0.25, 0, 3.2, 0.5, 3.6, PALETTE.crystal, 0.68, 0);
+    }
+  } else if (mesa.kind === 'spire') {
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.09 + 0.8;
+      b.octa(Math.cos(a) * (r * 0.62), mesa.topY + 6.5 + i * 1.6, Math.sin(a) * (r * 0.62), 0.75, 1.4, 0.75, PALETTE.crystal, 0.82, 0);
+    }
+  }
 
   for (const rn of mesaRuins) bakeRuin(b, rn);
   return b.build();
@@ -519,5 +548,42 @@ export function buildUnitDiscMesh() {
     const a0 = (i / 12) * Math.PI * 2, a1 = ((i + 1) / 12) * Math.PI * 2;
     b.tri([0, 0, 0], [Math.cos(a1), 0, Math.sin(a1)], [Math.cos(a0), 0, Math.sin(a0)], PALETTE.ink, 0, 0);
   }
+  return b.build();
+}
+
+// Distant floating horizon sky-spire peak silhouettes (outline=0, blends into atmospheric fog)
+export function buildHorizonSpireMesh(kind) {
+  const b = new MeshBuilder();
+  b.prism([0, 0], -0.1, 0.25, 1.0, 0.78, 7, PALETTE.sandstone, 0.04, 0, 0.2, PALETTE.indigoRock);
+  b.cone([0, 0], -0.08, -1.65, 0.96, 7, PALETTE.cobaltDeep, 0.08, 0, 0.2);
+  if (kind === 0) {
+    b.cone([0, 0], 0.24, 2.05, 0.68, 6, PALETTE.cliffRock, 0.04, 0, 0.4);
+    b.cone([0.52, -0.22], 0.16, 1.25, 0.36, 5, PALETTE.obsidian, 0.06, 0, 0.1);
+  } else {
+    b.prism([-0.28, 0], 0.20, 1.35, 0.42, 0.24, 6, PALETTE.cliffRock, 0.04, 0, 0.3);
+    b.prism([0.36, 0.14], 0.20, 1.75, 0.38, 0.18, 6, PALETTE.indigoRock, 0.06, 0, 0.6);
+    b.arch(0.04, 0.75, 0.06, 0.85, 0.65, 0.12, 0.16, PALETTE.sandDeep, 0.2, 0.08, 0);
+  }
+  return b.build();
+}
+
+// Ancient wind-bark sky-galleon (wood/brass hull + billowing ivory sails + jade float core + terracotta pennant)
+export function buildAirshipMesh() {
+  const b = new MeshBuilder();
+  b.box(0, 0, 0, 2.0, 1.15, 7.6, PALETTE.cliffRock, 0.08, 0);
+  b.box(0, 0.68, -0.4, 2.25, 0.36, 6.2, PALETTE.brass, 0.16, 0);
+  b.cone([0, 3.8], -0.4, 0.5, 1.1, 4, PALETTE.brass, 0.18, 0, 0.785);
+  b.box(0, 1.15, -2.6, 1.9, 1.0, 2.1, PALETTE.terracottaDeep, 0.14, 0);
+  // Central mast + billowing ivory main sail + side outrigger sails
+  b.box(0, 3.8, 0.4, 0.26, 6.4, 0.26, PALETTE.brassDark, 0.10, 0);
+  b.tri([0, 6.8, 0.6], [0, 1.8, 0.6], [0, 3.6, 3.4], PALETTE.sail, 0.26, 0);
+  b.tri([0, 6.8, 0.6], [0, 3.6, 3.4], [0, 1.8, 0.6], PALETTE.ivory, 0.20, 0);
+  for (const sgn of [-1, 1]) {
+    b.tri([sgn * 0.95, 2.8, -0.2], [sgn * 3.8, 4.2, -1.6], [sgn * 2.8, 1.6, -1.9], PALETTE.sail, 0.24, 0);
+    b.tri([sgn * 0.95, 2.8, -0.2], [sgn * 2.8, 1.6, -1.9], [sgn * 3.8, 4.2, -1.6], PALETTE.ivory, 0.18, 0);
+  }
+  // Terracotta stern pennant & glowing jade levitation crystal underneath
+  b.box(0, 6.4, -0.8, 0.12, 0.68, 2.1, PALETTE.terracotta, 0.34, 0);
+  b.octa(0, -1.25, 0.2, 0.82, 0.92, 1.4, PALETTE.crystal, 0.86, 0);
   return b.build();
 }
